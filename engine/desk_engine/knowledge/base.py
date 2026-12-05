@@ -180,7 +180,9 @@ class Knowledge:
         return counts
 
     async def sync_all_drive(self, max_age: float = 3600) -> None:
-        for c in self.engine.db.all("SELECT id, workspace_id, sync_source FROM doc_collections WHERE sync_source IS NOT NULL"):
+        # asked by the scheduler every ten minutes; off the event loop, like its other periodic reads
+        for c in await self.engine.read(self.engine.db.all, "SELECT id, workspace_id, sync_source FROM doc_collections "
+                                        "WHERE sync_source IS NOT NULL"):
             src = loads(c["sync_source"], {})
             if src.get("type") == "google_drive" and now() - float(src.get("last_sync") or 0) > max_age:
                 try:

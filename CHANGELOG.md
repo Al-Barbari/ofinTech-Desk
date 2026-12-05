@@ -189,6 +189,18 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Fixed
 
+- **The scheduler no longer reads the database on the event loop.** Every three seconds the scheduler asked, on
+  the event loop's own thread, which Telegram connections to poll and which webhook deliveries are due; every
+  fifteen seconds which workflows to start; and less often which workflows wait on e-mail (also on its very first
+  tick), which accounting connections to sync and which document collections to sync from Drive. With a slow or
+  locked database every request waited for each of those reads. It had shown as `tests/test_loop_reads` failing on
+  CI now and then (/health at 0.12 to 0.15 s against a 0.12 s limit) and was taken for a slow machine. All six
+  reads now go through the read pool. Two tests hold it: a tick on which all six fall due reads nothing on the
+  loop, and with each read slowed by 0.4 s /health answers in under 0.2 s; without the change both fail and
+  /health waited 1.50 s (three reads slowed by 0.5 s each, local run of 6 December 2026). The whole engine
+  suite, 859 tests, then passed six runs of six; with only the first three reads moved it had failed five of
+  six, through the e-mail read of the engine's own first tick. Not changed: the hourly checkpoint of the
+  write-ahead log, which is a write.
 - **The bank-identifier mask: a card in a CSV row, where an IBAN ends, and Saudi VAT numbers.** Three things the
   mask got wrong on text an accountant pastes or uploads (local runs of 6 December 2026). **A card number that
   opens a field went through whole**: `Ahmed,4111111111111111,SAR` reached the model as written, because nothing
