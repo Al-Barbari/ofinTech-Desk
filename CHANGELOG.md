@@ -189,6 +189,19 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Fixed
 
+- **The bank-identifier mask no longer alters identifiers that are not bank numbers.** The mask that keeps full
+  IBANs and card numbers from a language model, the audit log and outgoing webhooks also altered some of the
+  Desk's own ids: thirteen digits in a row inside random hexadecimal pass the card check one time in ten, so a
+  run id went out in a webhook as `wr_de9b**** **** **** 3890a6`, and an id, a digest or a UUID that opens with
+  two letters and two digits was taken for an IBAN. Measured on 200,000 generated values of each form (seeded,
+  local run of 6 December 2026), before and after: prefixed 20-character ids 82 and 0; event ids 91 and 0;
+  request ids 39 and 4; unprefixed 20-character ids 9,989 and 5; SHA-256 digests 8,764 and 0; UUIDs 28,449 and
+  0. A UUID, and a string of sixteen or more lowercase hexadecimal characters with a letter in it, is now passed
+  over whole and only the text around it is masked. What remains is what cannot be told apart by its form: a
+  request id that happens to be all digits reads like a card number in a file name, and an unprefixed id of two
+  letters and then digits only reads like a German or Belgian IBAN typed in lowercase; both are still masked.
+  IBANs and card numbers are masked as before, beside an identifier or not.
+
 - **Invoice extraction no longer checks its own work.** Given a photo of a Saudi simplified tax invoice (subtotal
   399.99, VAT 15% 60.00, total 459.99), the assistant wrote VAT 0.00 and total 399.99 and then "net + tax = total
   ✓" under them (production, 5 December 2026): the sum held because the tax had been set to make it hold. A new

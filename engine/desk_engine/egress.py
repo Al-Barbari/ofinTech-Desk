@@ -256,6 +256,16 @@ _IBAN = re.compile(rf"(?<![A-Za-z0-9_])([A-Za-z]{{2}}\d{{2}})((?:{_SEP}[A-Za-z0-
 _CARD = re.compile(r"(?<![\d.,])[2-6]\d{3}(?:[ \u00a0\-.]?\d){9,15}(?![\d]|[.,]\d\d?(?!\d))")
 
 
+# What is an identifier and not a bank number, whatever digits it happens to hold: a UUID, and a string of sixteen or
+# more lowercase hexadecimal characters with a letter in it (the engine's own ids after their prefix, a digest, a
+# commit). Thirteen digits in a row inside one pass the card check one time in ten, and one that opens with two
+# letters and two digits has the shape of an IBAN. The exception is two letters followed by digits only: that is how
+# a German, Belgian or Emirati IBAN reads when typed in lowercase, and it stays a bank number, unless it follows an
+# underscore, where no IBAN is looked for and it can only be the end of an id.
+_NOT_BANK = re.compile(r"(?<![0-9A-Za-z])(?:[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"
+                       r"|(?=[0-9]*[a-f])(?:(?<=_)|(?![a-f]{2}[0-9]+(?![0-9a-f])))[0-9a-f]{16,})(?![0-9A-Za-z])")
+
+
 _ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 
 
@@ -297,7 +307,8 @@ class MaskedModel:
 
 def mask_bank_identifiers(text: str) -> str:
     """IBANs keep their country, check digits and last four characters; card numbers keep their last four. Reports and
-    reconciliations still work on the last four; a full number never reaches a language model or its logs."""
+    reconciliations still work on the last four; a full number never reaches a language model or its logs. A UUID
+    or a long hexadecimal identifier is left exactly as it is (``_NOT_BANK``)."""
     if not text:
         return text
     if any("\u0660" <= ch <= "\u0669" or "\u06f0" <= ch <= "\u06f9" for ch in text):
@@ -316,4 +327,11 @@ def mask_bank_identifiers(text: str) -> str:
             return m.group(0)
         return f"**** **** **** {digits[-4:]}"
 
-    return _CARD.sub(card, _IBAN.sub(iban, text))
+    def mask(piece: str) -> str:
+        return _CARD.sub(card, _IBAN.sub(iban, piece))
+
+    out, at = [], 0
+    for m in _NOT_BANK.finditer(text):   # identifiers are passed over whole; only the text between them is masked
+        out += [mask(text[at:m.start()]), m.group(0)]
+        at = m.end()
+    return "".join(out) + mask(text[at:]) if at else mask(text)
