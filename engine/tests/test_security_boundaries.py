@@ -24,8 +24,8 @@ import httpx2 as httpx
 from desk_engine.agent.prompts import RULES, system_parts
 from desk_engine.agent.tools import Tool, ToolContext, ToolOutput, ToolRegistry, registry, schema
 from desk_engine.app import Engine
-from desk_engine.egress import (EGRESS_TOOLS, SEALED_MESSAGE, EgressBlocked, is_payment_tool, mask_bank_identifiers,
-                                workspace_sealed)
+from desk_engine.egress import (EGRESS_TOOLS, SEALED_MESSAGE, EgressBlocked, _luhn, is_payment_tool,
+                                mask_bank_identifiers, workspace_sealed)
 from desk_engine.errors import Forbidden
 from desk_engine.llm.registry import build_model
 
@@ -411,6 +411,36 @@ class Masking(unittest.TestCase):
             out = mask_bank_identifiers(raw)
             self.assertIn(kept, out, raw)
             self.assertNotIn(gone, out, raw)
+
+    def test_a_card_in_a_csv_row_the_end_of_an_iban_and_vat_numbers(self) -> None:
+        """Three things the mask got wrong on text an accountant pastes or uploads (measured 6 Dec 2026)."""
+        # 1. a card that opens a field went through whole
+        for raw, out in [("Ahmed,4111111111111111,SAR", "Ahmed,**** **** **** 1111,SAR"),
+                         ("250.00,4111111111111111,SAR", "250.00,**** **** **** 1111,SAR"),
+                         ("7,4111111111111111,12,2027", "7,**** **** **** 1111,12,2027"),
+                         ("card no.4111111111111111", "card no.**** **** **** 1111"),
+                         ("البطاقة،4111111111111111", "البطاقة،**** **** **** 1111")]:
+            self.assertEqual(mask_bank_identifiers(raw), out)
+        # … and what is a figure stays one: two thirds in a European export passes the card check
+        for figure in ("ratio 0,666666666666667 and 0.4539148803870225", "total 4111111111111111,12", "4111111111111111.50 IQD",
+                       "1,234,567,890,123.45", "2026-10-01 total 1,234,567.89"):
+            self.assertEqual(mask_bank_identifiers(figure), figure)
+        # 2. the word or the number after an IBAN was taken into it, and the last four were lost
+        for raw, out in [("IBAN SA44 2000 0001 2345 6789 1234 paid today", "IBAN SA44 **** 1234 paid today"),
+                         ("sa4420000001234567891234 paid", "SA44 **** 1234 paid"),
+                         ("BE68 5390 0754 7034 2026", "BE68 **** 7034 2026"),
+                         ("NL91 ABNA 0417 1643 00 1250.00", "NL91 **** 4300 1250.00"),
+                         ("GB29 NWBK 6016 1331 9268 19 sent", "GB29 **** 6819 sent"),
+                         ("from SA44 2000 0001 2345 6789 1234 SA03 8000 0000 6080 1016 7519", "from SA44 **** 1234 SA03 **** 7519"),
+                         ("XX12 3456 7890 1234 5678", "XX12 **** 5678")]:                      # no such country: by shape
+            self.assertEqual(mask_bank_identifiers(raw), out)
+        # 3. a Saudi VAT number is fifteen digits that begin and end with 3; one in ten passes the card check
+        for vat in ("300000000002003", "312345678905003", "399999999993993", "350000000006003", "360000000010003"):
+            self.assertTrue(_luhn(vat), vat)
+            self.assertEqual(mask_bank_identifiers(f"VAT no. {vat}, total 115.00"), f"VAT no. {vat}, total 115.00")
+        for amex in ("378282246310005", "3782 822463 10005", "371449635398431", "340000000000009"):
+            self.assertNotIn(amex, mask_bank_identifiers(f"card {amex}"))
+        self.assertEqual(mask_bank_identifiers("card 347704328643563"), "card **** **** **** 3563")   # 34…3: still a card
 
     def test_every_model_call_is_masked(self) -> None:
         from desk_engine.egress import MaskedModel
