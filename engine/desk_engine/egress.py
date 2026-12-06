@@ -253,7 +253,28 @@ _SEP = r"[ \u00a0\-.]?"
 # An IBAN is never part of a longer identifier: the engine's own ids (doc_…, ds_…, run_…) are random hex after an
 # underscore and must not be masked, or the model could not refer to them.
 _IBAN = re.compile(rf"(?<![A-Za-z0-9_])([A-Za-z]{{2}}\d{{2}})((?:{_SEP}[A-Za-z0-9]{{4}}){{2,7}}(?:{_SEP}\d{{1,4}})?)", re.I)
-_CARD = re.compile(r"(?<![\d.,])[2-6]\d{3}(?:[ \u00a0\-.]?\d){9,15}(?![\d]|[.,]\d\d?(?!\d))")
+# A card may open a field: after a comma ("Ahmed,4111…", a CSV row) or a full stop ("no.4111…"). It may not follow a
+# digit and a full stop, which is a decimal fraction (0.4539148803870225); after a digit and a comma the callback
+# decides. What follows may not be one or two decimals: that is an amount, however long, unless another field follows
+# them ("4111…,12,2027" is a card and when it expires).
+_CARD = re.compile(r"(?<!\d)(?<!\d\.)[2-6]\d{3}(?:[ \u00a0\-.]?\d){9,15}(?!\d|\.\d\d?(?!\d)|,\d\d?(?!\d|,\S))")
+# Where each country's IBAN ends, in characters (SWIFT's IBAN registry, with the countries that use the format
+# without being in it, as listed at https://www.iban.com/structure on 6 Dec 2026). Without it the pattern above
+# cannot tell the last group from the word or the number after it: "… 6789 1234 paid today" lost "paid" and the
+# last four. A country not listed here is masked by shape, as before.
+_IBAN_LENGTH = {
+    "AD": 24, "AE": 23, "AL": 28, "AT": 20, "AZ": 28, "BA": 20, "BE": 16, "BG": 22, "BH": 22, "BI": 27, "BR": 29,
+    "BY": 28, "CH": 21, "CR": 22, "CY": 28, "CZ": 24, "DE": 22, "DJ": 27, "DK": 18, "DO": 28, "EE": 20, "EG": 29,
+    "ES": 24, "FI": 18, "FK": 18, "FO": 18, "FR": 27, "GB": 22, "GE": 22, "GI": 23, "GL": 18, "GR": 27, "GT": 28,
+    "HN": 28, "HR": 21, "HU": 28, "IE": 22, "IL": 23, "IQ": 23, "IS": 26, "IT": 27, "JO": 30, "KW": 30, "KZ": 20,
+    "LB": 28, "LC": 32, "LI": 21, "LT": 20, "LU": 20, "LV": 21, "LY": 25, "MC": 27, "MD": 24, "ME": 22, "MK": 19,
+    "MN": 20, "MR": 27, "MT": 31, "MU": 30, "NI": 28, "NL": 18, "NO": 15, "OM": 23, "PK": 24, "PL": 28, "PS": 29,
+    "PT": 25, "QA": 29, "RO": 24, "RS": 22, "RU": 33, "SA": 24, "SC": 31, "SD": 18, "SE": 24, "SI": 19, "SK": 24,
+    "SM": 27, "SO": 23, "ST": 25, "SV": 28, "TL": 23, "TN": 24, "TR": 26, "UA": 29, "VA": 22, "VG": 24, "XK": 20,
+    "YE": 30,
+    "AO": 25, "BF": 28, "BJ": 28, "CF": 27, "CG": 27, "CI": 28, "CM": 27, "CV": 25, "DZ": 24, "GA": 27, "GQ": 27,
+    "GW": 25, "IR": 26, "KM": 27, "MA": 28, "MG": 27, "ML": 28, "MZ": 25, "NE": 28, "SN": 28, "TD": 27, "TG": 28,
+}
 
 
 # What is an identifier and not a bank number, whatever digits it happens to hold: a UUID, and a string of sixteen or
@@ -314,21 +335,39 @@ def mask_bank_identifiers(text: str) -> str:
     if any("\u0660" <= ch <= "\u0669" or "\u06f0" <= ch <= "\u06f9" for ch in text):
         text = text.translate(_ARABIC_DIGITS)   # a card written in Arabic-Indic digits is still a card
 
-    def iban(m: re.Match[str]) -> str:
-        body = re.sub(r"[ \u00a0\-.]", "", m.group(2))
-        if not 11 <= len(body) <= 30 or sum(c.isdigit() for c in body) < 8:
-            return m.group(0)
-        return f"{m.group(1).upper()} **** {body[-4:]}"
+    def ibans(piece: str) -> str:
+        out, at = [], 0
+        while m := _IBAN.search(piece, at):
+            head, tail, end = m.group(1).upper(), m.group(2), m.end()
+            need = _IBAN_LENGTH.get(head[:2], 0) - 4
+            for i, ch in enumerate(tail):   # the registry's length, counted in letters and digits
+                need -= ch not in " \u00a0-."
+                if need == 0:
+                    tail, end = tail[:i + 1], m.start(2) + i + 1
+                    break
+            body = re.sub(r"[ \u00a0\-.]", "", tail)
+            if 11 <= len(body) <= 30 and sum(c.isdigit() for c in body) >= 8:
+                out += [piece[at:m.start()], f"{head} **** {body[-4:]}"]
+            else:
+                out.append(piece[at:end])
+            at = end   # what the pattern took beyond the IBAN's own length is read again: it may open the next one
+        return "".join(out) + piece[at:] if at else piece
 
     def card(m: re.Match[str]) -> str:
         digits = re.sub(r"\D", "", m.group(0))
         seps = set(re.sub(r"\d", "", m.group(0)))
         if len(seps) > 1 or not 13 <= len(digits) <= 19 or not _luhn(digits):   # one kind of separator, like a card
             return m.group(0)
+        if re.fullmatch(r"\d,", m.string[max(0, m.start() - 2):m.start()]) and not m.string.startswith(",", m.end()):
+            return m.group(0)   # "0,666666666666667" is two thirds in a European export; between two commas it is a field
+        if not seps and len(digits) == 15 and digits[0] == digits[-1] == "3" and digits[1] not in "47":
+            # Fifteen digits that begin and end with 3: a Saudi VAT registration number. The network that issues
+            # fifteen-digit cards beginning with 3 is American Express, on 34 and 37, and those stay masked.
+            return m.group(0)
         return f"**** **** **** {digits[-4:]}"
 
     def mask(piece: str) -> str:
-        return _CARD.sub(card, _IBAN.sub(iban, piece))
+        return _CARD.sub(card, ibans(piece))
 
     out, at = [], 0
     for m in _NOT_BANK.finditer(text):   # identifiers are passed over whole; only the text between them is masked

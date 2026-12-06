@@ -189,6 +189,22 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Fixed
 
+- **The bank-identifier mask: a card in a CSV row, where an IBAN ends, and Saudi VAT numbers.** Three things the
+  mask got wrong on text an accountant pastes or uploads (local runs of 6 December 2026). **A card number that
+  opens a field went through whole**: `Ahmed,4111111111111111,SAR` reached the model as written, because nothing
+  after a comma or a full stop was read as a card, so that a decimal fraction would not be. A card is now read
+  after a comma or a full stop that does not follow a digit, and after a digit and a comma when another comma
+  follows it (a field between two others); `4111…,12,2027`, a card and when it expires, is no longer taken for an
+  amount with two decimals. A long fraction is still left alone: `0,666666666666667`, two thirds in a European
+  export, passes the card check. **The word or number after an IBAN was taken into it**: `SA44 2000 0001 2345
+  6789 1234 paid today` became `SA44 **** today`, losing the word and showing the wrong last four. The mask now
+  ends an IBAN at its country's length (111 countries, from SWIFT's IBAN registry) and reads on from there, so
+  two IBANs in a row are both masked; a country not in the list is masked by shape, as before. **One Saudi VAT
+  number in ten was masked as a card**: of 200,000 generated fifteen-digit numbers that begin and end with 3,
+  19,988 were masked. Such a number is now kept unless it begins 34 or 37, the American Express ranges, where it
+  cannot be told from a card: 4,134 of the 200,000 are still masked. Not changed: a card after a digit and a comma
+  at the end of a line, and a cut-short IBAN followed by a four-letter word.
+
 - **The bank-identifier mask no longer alters identifiers that are not bank numbers.** The mask that keeps full
   IBANs and card numbers from a language model, the audit log and outgoing webhooks also altered some of the
   Desk's own ids: thirteen digits in a row inside random hexadecimal pass the card check one time in ten, so a
