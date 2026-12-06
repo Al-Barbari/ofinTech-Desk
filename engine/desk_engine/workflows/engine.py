@@ -784,8 +784,9 @@ class Workflows:
     # -- triggers --------------------------------------------------------------------------------
     async def tick(self) -> None:
         ts = now()
-        due = self.engine.db.all("SELECT * FROM workflows WHERE enabled = 1 AND next_run_at IS NOT NULL AND "
-                                 "next_run_at <= ?", (ts,))
+        # the scheduler asks this every fifteen seconds; off the event loop, like the Telegram poller's read
+        due = await self.engine.read(self.engine.db.all, "SELECT * FROM workflows WHERE enabled = 1 AND next_run_at "
+                                     "IS NOT NULL AND next_run_at <= ?", (ts,))
         for wf in due:
             workspace = self.engine.db.one("SELECT * FROM workspaces WHERE id = ?", (wf["workspace_id"],))
             if workspace is None:
@@ -799,7 +800,8 @@ class Workflows:
         from ..connectors.google import GoogleClient
         from ..connectors.oauth import get_connection
 
-        for wf in self.engine.db.all("SELECT * FROM workflows WHERE enabled = 1"):
+        # asked on the scheduler's first tick and every five minutes; off the event loop, as in tick()
+        for wf in await self.engine.read(self.engine.db.all, "SELECT * FROM workflows WHERE enabled = 1"):
             definition = loads(wf["definition"], {})
             trig = definition.get("trigger", {})
             if trig.get("type") != "email":

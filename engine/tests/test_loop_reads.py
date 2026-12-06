@@ -142,3 +142,81 @@ class OffloadSwitch(unittest.TestCase):
         h.llm.script = [[("calc_growth", {"values": [1, 2]})], "Done."]
         h.api("POST", f"/api/w/{ws}/threads/{t}/messages", json={"text": "g"})
         self.assertEqual(h.wait_run(t, 20)["run"]["status"], "done")
+
+
+class SchedulerTick(unittest.TestCase):
+    """What the scheduler asks the database when there is nothing to do, it asks from the read pool.
+
+    Found through the test above, which failed on CI about two runs in five and was taken for a slow machine: every
+    three seconds the scheduler's tick began with the Telegram poller reading the connections table on the event
+    loop's own thread, and when a tick fell inside the timed turn, /health waited for that whole slowed read. The
+    same was true of every other question the scheduler asks with nothing due: webhook deliveries, workflows to
+    start, workflows waiting on e-mail (asked on the very first tick), accounting connections to sync and document
+    collections to sync from Drive.
+
+    The engine's own scheduler is running while these tests run, and its first tick can land inside them: before
+    the change that alone failed both, whichever function the test called."""
+
+    def setUp(self) -> None:
+        self.h = Harness()
+        self.addCleanup(self.h.close)
+        self.ws = self.h.setup_workspace()
+        self.loop_ident = self.h.client.portal.call(lambda: asyncio.sleep(0, threading.get_ident()))
+
+    def idle_tick(self) -> None:
+        e = self.h.engine
+
+        async def tick() -> None:         # every question the scheduler asks, as on a tick where all of them fall due
+            await e.channels.poll_telegram_once()
+            await e.webhooks.deliver_pending()
+            await e.workflows.tick()
+            await e.workflows.poll_email()
+            await e._daily_syncs()
+            await e.knowledge.sync_all_drive()
+        self.h.client.portal.call(tick)
+
+    def test_an_idle_tick_reads_nothing_on_the_event_loop(self) -> None:
+        on_loop: list[str] = []
+        elsewhere: list[str] = []
+        ident = self.loop_ident
+        wrapped = {}
+        for name in ("one", "all", "scalar"):
+            orig = getattr(Database, name)
+
+            def watching(self_, sql, *a, _orig=orig, **k):
+                (on_loop if threading.get_ident() == ident else elsewhere).append(sql)
+                return _orig(self_, sql, *a, **k)
+            wrapped[name] = watching
+        with mock.patch.multiple(Database, **wrapped):
+            self.idle_tick()
+        self.assertEqual(on_loop, [], "the scheduler read the database on the event loop")
+        for table in ("FROM connections", "FROM webhook_deliveries", "FROM workflows", "FROM doc_collections"):   # and made
+            self.assertTrue(any(table in sql for sql in elsewhere), f"no read {table}")
+
+    def test_a_slow_database_does_not_hold_health_behind_a_tick(self) -> None:
+        orig_all = Database.all
+
+        def slow_all(self_, sql, params=()):
+            if any(t in sql for t in ("FROM connections", "FROM webhook_deliveries", "FROM workflows", "FROM doc_collections")):
+                time.sleep(0.4)
+            return orig_all(self_, sql, params)
+        lags = []
+        stop = threading.Event()
+
+        def probe() -> None:
+            while not stop.is_set():
+                t0 = time.perf_counter()
+                self.h.client.get("/health")
+                lags.append(time.perf_counter() - t0)
+                time.sleep(0.01)
+        with mock.patch.object(Database, "all", slow_all):
+            th = threading.Thread(target=probe)
+            th.start()
+            started = time.perf_counter()
+            self.idle_tick()
+            took = time.perf_counter() - started
+            stop.set()
+            th.join()
+        self.assertGreater(took, 2.3)        # the six reads were slowed: 6 × 0.4 s
+        # on the loop each read held /health for 0.4 s; from the pool it answers in milliseconds
+        self.assertLess(max(lags), 0.2, f"/health waited {max(lags):.2f}s behind the scheduler's reads")

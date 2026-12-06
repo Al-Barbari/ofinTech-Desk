@@ -238,7 +238,7 @@ class Engine:
         from .connectors.accounting import ACCOUNTING_PROVIDERS, is_push, sync_connection
 
         cutoff = now() - 24 * 3600
-        for conn in self.db.all("SELECT * FROM connections WHERE status = 'connected'"):
+        for conn in await self.read(self.db.all, "SELECT * FROM connections WHERE status = 'connected'"):
             if conn["provider"] in ACCOUNTING_PROVIDERS and not is_push(conn) and (conn["last_sync_at"] or 0) < cutoff:
                 try:
                     await sync_connection(self, conn)

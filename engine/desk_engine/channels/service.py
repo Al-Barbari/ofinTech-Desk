@@ -333,7 +333,11 @@ class Channels:
 
     # -- Telegram long polling (desktop, or a server without public HTTPS) ----------------------------
     async def poll_telegram_once(self) -> None:
-        for conn in self.engine.db.all("SELECT * FROM connections WHERE provider = 'telegram' AND status = 'connected'"):
+        # Asked every three seconds by the scheduler, on the event loop's own thread: the read goes to the read pool,
+        # or a slow or locked database holds every request for as long as this one query takes.
+        conns = await self.engine.read(self.engine.db.all,
+                                       "SELECT * FROM connections WHERE provider = 'telegram' AND status = 'connected'")
+        for conn in conns:
             if loads(conn["config"], {}).get("mode") != "polling":
                 continue
             secret = self.engine.secrets.get(conn["secret_id"], workspace_id=conn["workspace_id"])

@@ -317,9 +317,11 @@ class Webhooks:
         """Posts due deliveries; called by the scheduler every few seconds. Returns how many were attempted."""
         import httpx2 as httpx
 
-        due = self.engine.db.all("SELECT d.*, w.url, w.secret_id, w.enabled, w.workspace_id AS ws FROM webhook_deliveries d "
-                                 "JOIN webhooks w ON w.id = d.webhook_id WHERE d.status = 'pending' AND d.next_attempt_at <= ? "
-                                 "ORDER BY d.next_attempt_at LIMIT ?", (now(), limit))
+        # the scheduler asks this every three seconds; off the event loop, like the Telegram poller's read
+        due = await self.engine.read(
+            self.engine.db.all, "SELECT d.*, w.url, w.secret_id, w.enabled, w.workspace_id AS ws FROM webhook_deliveries d "
+            "JOIN webhooks w ON w.id = d.webhook_id WHERE d.status = 'pending' AND d.next_attempt_at <= ? "
+            "ORDER BY d.next_attempt_at LIMIT ?", (now(), limit))
         sent = 0
         from .egress import workspace_sealed
 
