@@ -374,6 +374,44 @@ class Masking(unittest.TestCase):
             self.assertNotIn(raw, out, raw) if kept else None
         self.assertEqual(mask_bank_identifiers("2026-10-01 total 1,234,567.89"), "2026-10-01 total 1,234,567.89")
 
+    def test_identifiers_are_not_bank_numbers(self) -> None:
+        """The mask used to alter about one of the engine's own ids in two thousand: thirteen digits in a row inside
+        random hex pass the card check one time in ten. A run id went out in a webhook as wr_de9b**** **** **** 3890a6.
+        Every id below was altered before."""
+        import random
+
+        from desk_engine.agent.tools import ToolOutput
+        from desk_engine.audit import sanitize
+        seen = ["wr_de9b27229913493890a6", "ws_085ab549209353294197", "wf_266f3092721547147102",
+                "ev_fe9a831f5f3581385402090e", "req_a0b4190344111708", "req_be25571473265669",
+                "ff660073ea1ca2881051",                                               # no prefix: took the shape of an IBAN
+                "ff1751357f2e486903920f0cebebe62a6cd4db40791ac9574534d18df342393a",   # a digest
+                "ef056754-86a1-4b95-84f5-fe63b2640281", "EF056754-86A1-4B95-84F5-FE63B2640281"]
+        for value in seen:
+            for text in (value, f'{{"id": "{value}"}}', f"see {value}.", f"run {value}, card 4111 1111 1111 1111"):
+                self.assertIn(value, mask_bank_identifiers(text), text)
+        self.assertEqual(sanitize({"run_id": seen[0], "n": 2}), {"run_id": seen[0], "n": 2})           # audit log and webhooks
+        self.assertEqual(ToolOutput(f"Started {seen[0]}.").for_model(), f"Started {seen[0]}.")       # what the model reads
+        # the three forms the engine makes (db.new_id, audit.new_event_id, audit.new_request_id), twenty thousand of each
+        rnd = random.Random(20261206)
+        for prefix, length in (("run_", 20), ("ev_", 24), ("req_", 16)):
+            for _ in range(20_000):
+                value = prefix + "".join(rnd.choice("0123456789abcdef") for _ in range(length))
+                if value[len(prefix):].isdigit():
+                    continue   # all digits after the prefix reads like a card in a file name; that one is not told apart
+                self.assertEqual(mask_bank_identifiers(f'"{value}"'), f'"{value}"')
+        # and what is a bank number stays one, beside an identifier or written like one
+        for raw, gone, kept in [("de89370400440532013000", "370400440532", "DE89 **** 3000"),
+                                ("be68539007547034", "53900754", "BE68 **** 7034"),
+                                ("ae070331234567890123456", "0331234567890", "AE07 **** 3456"),
+                                ("statement_4111111111111111.pdf", "411111111111", "**** 1111.pdf"),
+                                (f"SA44 2000 0001 2345 6789 1234, {seen[0]}", "2000 0001 2345", "SA44 **** 1234"),
+                                (f"{seen[1]} 4111111111111111", "411111111111", "**** **** **** 1111"),
+                                (f"٤١١١ ١١١١ ١١١١ ١١١١ {seen[1]}", "1111 1111", "**** **** **** 1111")]:
+            out = mask_bank_identifiers(raw)
+            self.assertIn(kept, out, raw)
+            self.assertNotIn(gone, out, raw)
+
     def test_every_model_call_is_masked(self) -> None:
         from desk_engine.egress import MaskedModel
         from desk_engine.llm.base import ChatMessage
