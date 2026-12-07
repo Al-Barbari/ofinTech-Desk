@@ -7,6 +7,13 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Added
 
+- **How well the trigger words choose tool groups is measured.** `fixtures/tool-routing/messages.csv` holds 200
+  invented first messages (50 requests in English, Arabic, Spanish and French), each labelled with the tool groups
+  it needs. A new engine test routes them, prints recall and precision per group, and fails if any figure falls
+  below the baseline recorded in `fixtures/tool-routing/baseline.json` and `docs/COSTS.md`. At the baseline, 40 of
+  the 200 messages miss a group they need, and fewer than a quarter of the messages given the `data` group need
+  it. The router itself is unchanged (#109).
+
 - **KPI formulas are checked for their unit.** A formula's unit is derived from its parts (balances are money, flows
   are money per period) and compared with the unit declared: a new KPI that divides money by money but says "days",
   adds a balance to a flow, or adds flows over different periods is refused, with the part that does not fit named.

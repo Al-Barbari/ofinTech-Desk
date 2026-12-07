@@ -21,6 +21,33 @@ each request small and shaped for the providers' prompt caches.
 Settings → Usage lists calls, input and output tokens per model for the last 30 days, the share of input tokens
 served **from cache**, and what the calls cost.
 
+## How well the groups are chosen
+
+`fixtures/tool-routing/messages.csv` holds 200 invented first messages: 50 requests, each in English, Arabic,
+Spanish and French, labelled with the groups they need beyond the core (how a message is labelled is in
+`fixtures/tool-routing/README.md`). **Recall** is the share of messages needing a group that got it from the trigger
+words. When a group is missed, the model has to ask for it with `more_tools`, which costs a round trip.
+**Precision** is the share of messages given a group that needed it. A group added for nothing costs its tool
+definitions on that call.
+
+Baseline recorded on 7 December 2026 with `cd engine && python -m unittest tests.test_tool_routing -v`:
+
+| group | messages needing it | recall | precision |
+|---|---:|---:|---:|
+| accounting | 24 | 0.958 | 0.523 |
+| analysis | 28 | 0.714 | 0.625 |
+| collaboration | 20 | 0.500 | 1.000 |
+| costcentres | 20 | 0.800 | 0.640 |
+| data | 20 | 0.800 | 0.229 |
+| files | 28 | 0.857 | 0.533 |
+| google | 24 | 0.875 | 0.913 |
+| workflows | 16 | 0.625 | 0.909 |
+
+40 of the 200 messages miss a group they need: 9 in English, 14 in Arabic, 9 in Spanish and 8 in French.
+
+The test fails if any of these figures gets worse (`fixtures/tool-routing/baseline.json`), so a change to the word
+lists or to the method is judged by them. A change that improves a figure records the new one in both places.
+
 ## What they cost
 
 A token price is not a property of the software. Each workspace brings its own provider and its own contract, and

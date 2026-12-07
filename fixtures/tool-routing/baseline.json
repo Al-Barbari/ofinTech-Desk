@@ -1,0 +1,40 @@
+{
+  "recorded": "2026-12-07",
+  "command": "cd engine && python -m unittest tests.test_tool_routing -v",
+  "messages": 200,
+  "messages_missing_a_group": 40,
+  "groups": {
+    "accounting": {
+      "recall": 0.958,
+      "precision": 0.523
+    },
+    "analysis": {
+      "recall": 0.714,
+      "precision": 0.625
+    },
+    "collaboration": {
+      "recall": 0.5,
+      "precision": 1.0
+    },
+    "costcentres": {
+      "recall": 0.8,
+      "precision": 0.64
+    },
+    "data": {
+      "recall": 0.8,
+      "precision": 0.229
+    },
+    "files": {
+      "recall": 0.857,
+      "precision": 0.533
+    },
+    "google": {
+      "recall": 0.875,
+      "precision": 0.913
+    },
+    "workflows": {
+      "recall": 0.625,
+      "precision": 0.909
+    }
+  }
+}

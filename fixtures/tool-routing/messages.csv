@@ -1,0 +1,201 @@
+id,language,message,groups
+01-en,en,Build me an Excel workbook with this year's P&L by month.,files
+01-ar,ar,أنشئ لي مصنف إكسل فيه قائمة الدخل لهذه السنة شهرًا بشهر.,files
+01-es,es,"Hazme un libro de Excel con la cuenta de resultados de este año, mes a mes.",files
+01-fr,fr,"Fais-moi un classeur Excel avec le compte de résultat de cette année, mois par mois.",files
+02-en,en,Turn last quarter's results into a Word report for the board.,files
+02-ar,ar,حوّل نتائج الربع الماضي إلى تقرير وورد لمجلس الإدارة.,files
+02-es,es,Convierte los resultados del último trimestre en un informe de Word para el consejo.,files
+02-fr,fr,Transforme les résultats du dernier trimestre en rapport Word pour le conseil.,files
+03-en,en,I've attached our budget template: fill in the actuals for June.,files
+03-ar,ar,أرفقت قالب الموازنة، عبّئ فيه الأرقام الفعلية لشهر يونيو.,files
+03-es,es,Te adjunto nuestra plantilla de presupuesto: rellena los datos reales de junio.,files
+03-fr,fr,Je joins notre modèle de budget : remplis les réalisés de juin.,files
+04-en,en,Put this in something I can print and hand to the auditors.,files
+04-ar,ar,ضع هذا في شيء أستطيع طباعته وتسليمه للمراجعين.,files
+04-es,es,Ponlo en algo que pueda imprimir y entregar a los auditores.,files
+04-fr,fr,Mets ça dans quelque chose que je peux imprimer et remettre aux auditeurs.,files
+05-en,en,Did Al Noor Trading reply about the quote we sent them?,google
+05-ar,ar,هل ردّت شركة النور للتجارة على عرض السعر الذي أرسلناه لهم؟,google
+05-es,es,¿Ha contestado Al Noor Trading sobre la cotización que les mandamos?,google
+05-fr,fr,Est-ce qu'Al Noor Trading a répondu au devis qu'on leur a envoyé ?,google
+06-en,en,Find the spreadsheet Khalid shared in Drive last week and import it.,google
+06-ar,ar,ابحث في درايف عن الجدول الذي شاركه خالد الأسبوع الماضي واستورده.,google
+06-es,es,Busca en Drive la hoja que compartió Khalid la semana pasada e impórtala.,google
+06-fr,fr,Cherche dans Drive le tableur que Khalid a partagé la semaine dernière et importe-le.,google
+07-en,en,Draft an email to our landlord asking for the rent invoice.,google
+07-ar,ar,اكتب مسودة رسالة بريد للمؤجر نطلب فيها فاتورة الإيجار.,google
+07-es,es,Redacta un correo al casero pidiéndole la factura del alquiler.,google
+07-fr,fr,Rédige un courriel au bailleur pour lui demander la facture du loyer.,google
+08-en,en,Save the PDF attached to Maria's email into our documents.,google
+08-ar,ar,احفظ ملف PDF المرفق برسالة ماريا ضمن مستنداتنا.,google
+08-es,es,Guarda en nuestros documentos el PDF que venía en el correo de María.,google
+08-fr,fr,Enregistre dans nos documents le PDF joint au mail de Maria.,google
+09-en,en,"In the sales file I uploaded, which region sold the most?",data
+09-ar,ar,في ملف المبيعات الذي رفعته، أي منطقة باعت أكثر؟,data
+09-es,es,"En el archivo de ventas que subí, ¿qué región vendió más?",data
+09-fr,fr,"Dans le fichier des ventes que j'ai chargé, quelle région a le plus vendu ?",data
+10-en,en,What's the average order value in the orders dataset?,data
+10-ar,ar,ما متوسط قيمة الطلب في مجموعة بيانات الطلبات؟,data
+10-es,es,¿Cuál es el valor medio de pedido en el conjunto de datos de pedidos?,data
+10-fr,fr,Quelle est la valeur moyenne des commandes dans le jeu de données des commandes ?,data
+11-en,en,Break the imported payroll sheet down by department.,data
+11-ar,ar,قسّم كشف الرواتب المستورد حسب القسم.,data
+11-es,es,Desglosa por departamento la nómina que importamos.,data
+11-fr,fr,Ventile par service la paie que nous avons importée.,data
+12-en,en,Which product lines in the spreadsheet we brought in grew fastest?,data
+12-ar,ar,أي خطوط المنتجات في الجدول الذي أدخلناه نمت أسرع؟,data
+12-es,es,¿Qué líneas de producto de la hoja que cargamos crecieron más rápido?,data
+12-fr,fr,Quelles gammes de produits du tableur qu'on a chargé ont le plus progressé ?,data
+13-en,en,Which clients are late paying their invoices in Xero?,accounting
+13-ar,ar,أي العملاء متأخرون في دفع فواتيرهم في زيرو؟,accounting
+13-es,es,¿Qué clientes van tarde con sus facturas en Xero?,accounting
+13-fr,fr,Quels clients sont en retard sur leurs factures dans Xero ?,accounting
+14-en,en,Pull the balance sheet from QuickBooks.,accounting
+14-ar,ar,اسحب الميزانية العمومية من كويك بوكس.,accounting
+14-es,es,Saca el balance de situación de QuickBooks.,accounting
+14-fr,fr,Sors le bilan de QuickBooks.,accounting
+15-en,en,"Refresh our Zoho numbers, they look stale.",accounting
+15-ar,ar,حدّث أرقام زوهو، تبدو قديمة.,accounting
+15-es,es,"Actualiza las cifras de Zoho, parecen desfasadas.",accounting
+15-fr,fr,"Mets à jour les chiffres de Zoho, ils ont l'air périmés.",accounting
+16-en,en,List the supplier bills due this week.,accounting
+16-ar,ar,اعرض فواتير الموردين المستحقة هذا الأسبوع.,accounting
+16-es,es,Enséñame las facturas de proveedores que vencen esta semana.,accounting
+16-fr,fr,Montre-moi les factures fournisseurs qui arrivent à échéance cette semaine.,accounting
+17-en,en,Show me the KPI scorecard.,analysis
+17-ar,ar,اعرض لي بطاقة مؤشرات الأداء.,analysis
+17-es,es,Muéstrame el cuadro de indicadores.,analysis
+17-fr,fr,Montre-moi le tableau des indicateurs.,analysis
+18-en,en,Explain why DSO went up.,analysis
+18-ar,ar,اشرح لماذا ارتفعت أيام التحصيل.,analysis
+18-es,es,Explícame por qué ha subido el DSO.,analysis
+18-fr,fr,Explique-moi pourquoi le DSO a augmenté.,analysis
+19-en,en,Are we ready to lock the books for March?,analysis
+19-ar,ar,هل نحن جاهزون لإغلاق دفاتر مارس؟,analysis
+19-es,es,¿Estamos listos para cerrar los libros de marzo?,analysis
+19-fr,fr,Sommes-nous prêts à arrêter les comptes de mars ?,analysis
+20-en,en,What does cash look like week by week over the next three months?,analysis
+20-ar,ar,كيف سيبدو النقد أسبوعًا بأسبوع خلال الأشهر الثلاثة القادمة؟,analysis
+20-es,es,¿Cómo se ve la caja semana a semana en los próximos tres meses?,analysis
+20-fr,fr,À quoi ressemble la trésorerie semaine par semaine sur les trois prochains mois ?,analysis
+21-en,en,Where is the approved forecast for next year?,analysis
+21-ar,ar,أين التوقعات المعتمدة للسنة القادمة؟,analysis
+21-es,es,¿Dónde está la previsión aprobada para el año que viene?,analysis
+21-fr,fr,Où est la prévision approuvée pour l'an prochain ?,analysis
+22-en,en,How much has the Jeddah warehouse fit-out cost so far against what we set aside?,costcentres
+22-ar,ar,كم كلّف تجهيز مستودع جدة حتى الآن مقارنة بما خصصناه له؟,costcentres
+22-es,es,¿Cuánto lleva costado la reforma del almacén de Yeda frente a lo que reservamos?,costcentres
+22-fr,fr,Combien a coûté jusqu'ici l'aménagement de l'entrepôt de Djeddah par rapport à ce qu'on avait prévu ?,costcentres
+23-en,en,List our cost centres and how much of each budget is used.,costcentres
+23-ar,ar,اعرض مراكز التكلفة ونسبة ما استُخدم من موازنة كل منها.,costcentres
+23-es,es,Lista nuestros centros de coste y cuánto de cada presupuesto se ha usado.,costcentres
+23-fr,fr,Liste nos centres de coût et la part de chaque budget déjà consommée.,costcentres
+24-en,en,When will the marketing project run out of budget?,costcentres
+24-ar,ar,متى تنفد موازنة مشروع التسويق؟,costcentres
+24-es,es,¿Cuándo se queda sin presupuesto el proyecto de marketing?,costcentres
+24-fr,fr,Quand le projet marketing va-t-il épuiser son budget ?,costcentres
+25-en,en,Which ledger lines might be missing from the Atlas project?,costcentres
+25-ar,ar,ما القيود التي قد تكون ناقصة من مشروع أطلس؟,costcentres
+25-es,es,¿Qué apuntes podrían faltar en el proyecto Atlas?,costcentres
+25-fr,fr,Quelles écritures pourraient manquer au projet Atlas ?,costcentres
+26-en,en,Kick off the Monday supplier reminders.,workflows
+26-ar,ar,ابدأ تذكيرات الموردين الخاصة بيوم الاثنين.,workflows
+26-es,es,Lanza los recordatorios a proveedores de los lunes.,workflows
+26-fr,fr,Lance les relances fournisseurs du lundi.,workflows
+27-en,en,Which workflows do we have?,workflows
+27-ar,ar,ما سير العمل المتوفر لدينا؟,workflows
+27-es,es,¿Qué flujos de trabajo tenemos?,workflows
+27-fr,fr,Quels workflows avons-nous ?,workflows
+28-en,en,Did the Stripe webhook deliver anything today?,workflows
+28-ar,ar,هل وصل شيء من ويبهوك سترايب اليوم؟,workflows
+28-es,es,¿Ha llegado algo hoy por el webhook de Stripe?,workflows
+28-fr,fr,Le webhook de Stripe a-t-il reçu quelque chose aujourd'hui ?,workflows
+29-en,en,Ask Layla to double-check the rent accrual.,collaboration
+29-ar,ar,اطلب من ليلى مراجعة استحقاق الإيجار مرة أخرى.,collaboration
+29-es,es,Pídele a Layla que revise otra vez el devengo del alquiler.,collaboration
+29-fr,fr,Demande à Layla de revérifier la charge à payer sur le loyer.,collaboration
+30-en,en,Let Omar know the VAT return figures are ready.,collaboration
+30-ar,ar,بلّغ عمر أن أرقام إقرار ضريبة القيمة المضافة جاهزة.,collaboration
+30-es,es,Dile a Omar que las cifras de la declaración del IVA están listas.,collaboration
+30-fr,fr,Dis à Omar que les chiffres de la déclaration de TVA sont prêts.,collaboration
+31-en,en,Message the finance team that the close is done.,collaboration
+31-ar,ar,أرسل رسالة لفريق المالية بأن الإقفال انتهى.,collaboration
+31-es,es,Manda un mensaje al equipo de finanzas: el cierre está terminado.,collaboration
+31-fr,fr,Envoie un message à l'équipe finance : la clôture est terminée.,collaboration
+32-en,en,Put the KPI scorecard in an Excel workbook.,analysis files
+32-ar,ar,ضع بطاقة مؤشرات الأداء في مصنف إكسل.,analysis files
+32-es,es,Pon el cuadro de indicadores en un libro de Excel.,analysis files
+32-fr,fr,Mets le tableau des indicateurs dans un classeur Excel.,analysis files
+33-en,en,Email the supplier about the unpaid bill in Xero.,accounting google
+33-ar,ar,راسل المورد بالبريد بخصوص الفاتورة غير المدفوعة في زيرو.,accounting google
+33-es,es,Escribe un correo al proveedor por la factura impagada de Xero.,accounting google
+33-fr,fr,Écris un courriel au fournisseur au sujet de la facture impayée dans Xero.,accounting google
+34-en,en,Import the budget sheet from Google Drive and compare it with actuals.,data google
+34-ar,ar,استورد جدول الموازنة من جوجل درايف وقارنه بالفعلي.,data google
+34-es,es,Importa la hoja del presupuesto desde Google Drive y compárala con los datos reales.,data google
+34-fr,fr,Importe le tableur du budget depuis Google Drive et compare-le au réalisé.,data google
+35-en,en,Run the payroll workflow and tell the team when it's done.,collaboration workflows
+35-ar,ar,شغّل سير عمل الرواتب وأخبر الفريق عند انتهائه.,collaboration workflows
+35-es,es,Ejecuta el flujo de nóminas y avisa al equipo cuando termine.,collaboration workflows
+35-fr,fr,Lance le workflow de paie et préviens l'équipe quand c'est fini.,collaboration workflows
+36-en,en,Make a Word report of the 13-week cash forecast.,analysis files
+36-ar,ar,اعمل تقرير وورد لتوقعات النقد لثلاثة عشر أسبوعًا.,analysis files
+36-es,es,Haz un informe de Word con la previsión de caja a 13 semanas.,analysis files
+36-fr,fr,Fais un rapport Word avec la prévision de trésorerie à 13 semaines.,analysis files
+37-en,en,Export the Atlas project's costs to a spreadsheet.,costcentres files
+37-ar,ar,صدّر تكاليف مشروع أطلس إلى جدول بيانات.,costcentres files
+37-es,es,Exporta los costes del proyecto Atlas a una hoja de cálculo.,costcentres files
+37-fr,fr,Exporte les coûts du projet Atlas dans un tableur.,costcentres files
+38-en,en,Tell Sara which invoices are overdue in QuickBooks.,accounting collaboration
+38-ar,ar,أخبر سارة بالفواتير المتأخرة في كويك بوكس.,accounting collaboration
+38-es,es,Avisa a Sara de qué facturas están vencidas en QuickBooks.,accounting collaboration
+38-fr,fr,Préviens Sara des factures échues dans QuickBooks.,accounting collaboration
+39-en,en,How long until the money runs out?,
+39-ar,ar,متى سينفد المال؟,
+39-es,es,¿Cuánto falta para que se acabe el dinero?,
+39-fr,fr,Dans combien de temps n'aurons-nous plus d'argent ?,
+40-en,en,What was our net profit last month?,
+40-ar,ar,كم كان صافي الربح الشهر الماضي؟,
+40-es,es,¿Cuál fue el beneficio neto del mes pasado?,
+40-fr,fr,Quel a été le bénéfice net le mois dernier ?,
+41-en,en,What do customers owe us at the end of June?,
+41-ar,ar,كم يدين لنا العملاء في نهاية يونيو؟,
+41-es,es,¿Cuánto nos deben los clientes a final de junio?,
+41-fr,fr,Combien nos clients nous doivent-ils à fin juin ?,
+42-en,en,"What's the monthly payment on a 500,000 loan at 7% over five years?",
+42-ar,ar,"كم القسط الشهري لقرض بقيمة 500,000 بفائدة 7% لمدة خمس سنوات؟",
+42-es,es,¿Cuál es la cuota mensual de un préstamo de 500.000 al 7 % a cinco años?,
+42-fr,fr,Quelle est la mensualité d'un prêt de 500 000 à 7 % sur cinq ans ?,
+43-en,en,"Split 11,500 into net and VAT at 15%.",
+43-ar,ar,"افصل 11,500 إلى صافي وضريبة قيمة مضافة بنسبة 15%.",
+43-es,es,Separa 11.500 en base imponible e IVA al 15 %.,
+43-fr,fr,Décompose 11 500 en HT et TVA à 15 %.,
+44-en,en,Why did profit drop in April?,
+44-ar,ar,لماذا انخفض الربح في أبريل؟,
+44-es,es,¿Por qué bajó el beneficio en abril?,
+44-fr,fr,Pourquoi le bénéfice a-t-il baissé en avril ?,
+45-en,en,Show me every entry posted to account 6100 in May.,
+45-ar,ar,اعرض كل القيود المرحّلة على الحساب 6100 في مايو.,
+45-es,es,Enséñame todos los asientos de la cuenta 6100 en mayo.,
+45-fr,fr,Montre-moi toutes les écritures passées sur le compte 6100 en mai.,
+46-en,en,Anything unusual in last month's postings?,
+46-ar,ar,هل هناك شيء غير معتاد في قيود الشهر الماضي؟,
+46-es,es,¿Hay algo raro en los asientos del mes pasado?,
+46-fr,fr,Y a-t-il quelque chose d'inhabituel dans les écritures du mois dernier ?,
+47-en,en,What does our expense policy say about hotel stays?,
+47-ar,ar,ماذا تقول سياسة المصروفات لدينا عن الإقامة في الفنادق؟,
+47-es,es,¿Qué dice nuestra política de gastos sobre los hoteles?,
+47-fr,fr,Que dit notre politique de dépenses sur les nuits d'hôtel ?,
+48-en,en,Remember that our fiscal year starts in April.,
+48-ar,ar,تذكّر أن سنتنا المالية تبدأ في أبريل.,
+48-es,es,Recuerda que nuestro ejercicio fiscal empieza en abril.,
+48-fr,fr,Retiens que notre exercice commence en avril.,
+49-en,en,How many tools do you have?,
+49-ar,ar,كم أداة عندك؟,
+49-es,es,¿Cuántas herramientas tienes?,
+49-fr,fr,Combien d'outils as-tu ?,
+50-en,en,"What's the NPV of these cash flows at 10%: -1000, 300, 400, 500?",
+50-ar,ar,ما صافي القيمة الحالية لهذه التدفقات النقدية بخصم 10%: -1000، 300، 400، 500؟,
+50-es,es,"¿Cuál es el VAN de estos flujos de caja al 10 %: -1000, 300, 400, 500?",
+50-fr,fr,"Quelle est la VAN de ces flux de trésorerie à 10 % : -1000, 300, 400, 500 ?",
