@@ -7,6 +7,11 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Added
 
+- **KPI formulas are checked for their unit.** A formula's unit is derived from its parts (balances are money, flows
+  are money per period) and compared with the unit declared: a new KPI that divides money by money but says "days",
+  adds a balance to a flow, or adds flows over different periods is refused, with the part that does not fit named.
+  Formulas already saved keep working and are flagged on their card. The 35 standard KPIs pass, apart from the
+  collection rate and net debt to EBITDA, which are kept as written and listed with the reason (#53).
 - **Year in review: the company's year as cards made to be shared.** A new **Year in review** page turns the
   general ledger's year into nine cards — a cover, revenue, the best month, profit, the largest customers, how
   long customers took to pay, the largest costs, cash, and the books themselves — each drawn at 1080 × 1350 and

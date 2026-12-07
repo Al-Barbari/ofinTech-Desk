@@ -12,6 +12,7 @@ from typing import Any
 from ..errors import Invalid
 from .formula import evaluate, names, parse
 from .ledger import MEASURES, Ledger
+from .units import unit_issue
 
 CATEGORIES = ["growth_profitability", "liquidity", "working_capital", "leverage", "cash_flow", "cost_control"]
 D = "91.25"  # days in three months
@@ -99,6 +100,13 @@ CATALOG: list[dict[str, Any]] = [
 ]
 BY_ID = {k["id"]: k for k in CATALOG}
 UNITS = {"percent", "ratio", "days", "money", "months", "number"}
+# Standard formulas whose unit, read strictly, is not the one declared; kept as finance practice writes them.
+UNIT_EXCEPTIONS = {
+    "collection_rate": "Opening receivables (a balance) plus three months of invoices (a flow) is the amount that could "
+                       "have been collected; adding them is the definition, not a slip.",
+    "net_debt_to_ebitda": "Net debt over a year of EBITDA is, strictly, years of EBITDA; lenders quote it as a "
+                          "multiple (“2.5x”), so it is shown as a ratio.",
+}
 
 
 def definitions(settings: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
@@ -150,6 +158,11 @@ class Evaluator:
                 self.nodes[k["id"]] = parse(k["formula"])
             except Invalid as exc:
                 self.errors[k["id"]] = exc.message
+        self.unit_issues = {
+            k["id"]: issue for k in defs
+            if k["id"] in self.nodes and not (k["formula"] == k.get("standard_formula") and k["id"] in UNIT_EXCEPTIONS)
+            and (issue := unit_issue(self.nodes[k["id"]], k["unit"], self.nodes))
+        }
 
     def value(self, name: str, i: int, stack: tuple[str, ...] = ()) -> float | None:
         months = self.ledger.months
@@ -184,6 +197,7 @@ class Evaluator:
                                              "custom", "changed")},
                         "month": months[i] if months else None, "value": v, "previous": prev,
                         "status": status(v, k), "spark": spark, "error": self.errors.get(kid),
+                        "unit_issue": self.unit_issues.get(kid),
                         "missing": self.missing(kid, i) if v is None else None})
         return out
 
@@ -246,4 +260,5 @@ class Evaluator:
         return {"kpi": {x: k[x] for x in ("id", "name", "category", "unit", "direction", "target", "warn", "formula",
                                           "standard_formula", "custom", "changed")},
                 "month": months[i] if months else None, "value": self.value(kid, i) if months else None,
-                "series": self.series(kid, 24), "parts": parts, "error": self.errors.get(kid)}
+                "series": self.series(kid, 24), "parts": parts, "error": self.errors.get(kid),
+                "unit_issue": self.unit_issues.get(kid)}
