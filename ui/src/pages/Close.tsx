@@ -394,6 +394,11 @@ function Bank({ v, canEdit, cur, onChange }: any): ReactNode {
       )}
       {v.statement && <p className="xs muted">{tr("{0}: {1} lines, {2} to {3}, added {4}.", { 0: v.statement.filename, 1: v.statement.lines,
         2: fmtDate(v.statement.first_date), 3: fmtDate(v.statement.last_date), 4: fmtRelative(v.statement.uploaded_at) })}</p>}
+      {v.statement?.date_order && v.statement.date_order.by !== "file" && v.statement.date_order.rows.either > 0 && (
+        <div className="notice warn">{v.statement.date_order.order === "MDY"
+          ? tr("No date in this statement shows whether the day or the month comes first. It was read month first, as statements in the United States are written. Check the dates above.")
+          : tr("No date in this statement shows whether the day or the month comes first. It was read day first. Check the dates above.")}</div>
+      )}
       {b && (
         <div className="cc-cols">
           <table className="ledger">

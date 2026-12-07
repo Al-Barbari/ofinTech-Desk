@@ -277,7 +277,8 @@ class Close:
     def add_statement(self, ws_id: str, user_id: str, run_id: str, filename: str, data: bytes, *,
                       account_key_: str | None = None, closing_balance: float | None = None) -> dict[str, Any]:
         run = self._open_run(ws_id, run_id)
-        parsed = read_statement(data, filename)
+        ws = self.engine.db.one("SELECT country FROM workspaces WHERE id = ?", (ws_id,)) or {}
+        parsed = read_statement(data, filename, ws.get("country"))
         stmt = {"filename": filename[:200], "uploaded_by": user_id, "uploaded_at": now(), "parsed": parsed,
                 "account_key": account_key_, "closing_balance": closing_balance}
         self.engine.db.update("close_runs", run_id, {"statement": dumps(stmt), "updated_at": now()})
@@ -407,7 +408,8 @@ class Close:
                           "uploaded_by_name": names.get(stmt["uploaded_by"]), "account_key": stmt.get("account_key"),
                           "closing_balance": stmt.get("closing_balance"),
                           "file_closing": stmt["parsed"].get("closing"), "lines": len(stmt["parsed"]["lines"]),
-                          "first_date": stmt["parsed"]["first_date"], "last_date": stmt["parsed"]["last_date"]}
+                          "first_date": stmt["parsed"]["first_date"], "last_date": stmt["parsed"]["last_date"],
+                          "date_order": stmt["parsed"].get("date_order")}
             if stmt else None,
             "items": [{k: i[k] for k in ("id", "kind", "status", "note", "data", "decided_at")}
                       | {"decided_by_name": i["decided_by_name"]} for i in items],
