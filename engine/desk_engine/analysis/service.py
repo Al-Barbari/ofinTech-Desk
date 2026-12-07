@@ -10,9 +10,11 @@ from ..db import dumps, loads, new_id, now
 from ..errors import Forbidden, Invalid, NotFound
 from ..web import role_at_least
 from . import forecast as fc
+from .formula import parse
 from .kpis import BY_ID, CATEGORIES, UNITS, Evaluator, check_formula, definitions
 from .ledger import MEASURES, Ledger, opening_from_balance_sheet
 from .roles import ROLES, accounts_with_roles, role_fits
+from .units import unit_issue
 
 if TYPE_CHECKING:
     from ..app import Engine
@@ -143,6 +145,17 @@ class Analysis:
             raise Invalid("Unknown category.")
         if body.get("direction") and body["direction"] not in ("up", "down"):
             raise Invalid("Direction is up or down.")
+        if custom and (body.get("formula") or "unit" in body):
+            text = body.get("formula") or defs[kid]["formula"]
+            unit = body.get("unit") or defs.get(kid, {}).get("unit") or "number"
+            others = {}
+            for other, k in defs.items():
+                try:
+                    others[other] = parse(k["formula"])
+                except Invalid:
+                    continue
+            if issue := unit_issue(parse(text), unit, others):
+                raise Invalid(f"{issue} Change the formula or the unit.", code="bad_unit")
         cur = self.engine.db.one("SELECT * FROM kpi_settings WHERE workspace_id = ? AND kpi_id = ?", (ws_id, kid)) or {}
         vals = {k: cur.get(k) for k in ("name", "category", "formula", "unit", "direction", "target", "warn")}
         vals["enabled"] = cur.get("enabled", 1)

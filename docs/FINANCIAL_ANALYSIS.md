@@ -190,6 +190,16 @@ shows:
 **Changing and adding KPIs.** An administrator can change a formula, go back to the standard one, switch a KPI off,
 or add a KPI with its own formula, unit and direction. Changes are audited.
 
+**Units.** A formula's unit is worked out from its parts and compared with the unit the KPI declares. A balance
+(money held at a date) is money; a flow (money over a period) is money per period. So a balance divided by a flow is
+a time (days or months), money divided by money is a ratio or percent, and a flow divided by a balance is a return,
+shown as a percent. Adding a balance to a flow, flows over different periods, or money to a plain number is refused.
+A new KPI whose formula does not give its unit is not saved, and the message names the part that does not fit; a
+formula saved before this check, or a changed standard formula, keeps working and is flagged on its card. Numbers
+carry no unit, so 91.25 is read as a number of days only because the formula around it is a time. Two standard KPIs
+are kept as finance practice writes them: the collection rate adds opening receivables to invoices, and net debt to
+EBITDA is quoted as a multiple although it is, strictly, years of EBITDA.
+
 **Drill-down.** Opening a KPI shows:
 
 - its last 24 months;

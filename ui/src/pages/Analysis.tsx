@@ -149,7 +149,7 @@ function Scorecard(): ReactNode {
             <h2 className="h3">{tr(CATEGORY[cat] || cat)}</h2>
             <div className="kpi-grid">
               {cards.map((k: any) => (
-                <button key={k.id} className={`kpi-card ${k.status || ""}`} onClick={() => setOpen(k.id)}>
+                <button key={k.id} className={`kpi-card ${k.status || ""}`} title={k.unit_issue || undefined} onClick={() => setOpen(k.id)}>
                   <span className="kpi-name">{kpiName(k)}</span>
                   <span className="kpi-value">{fmtKpi(k.value, k.unit, cur)}</span>
                   {k.value === null ? <span className="xs muted">{tr(MISSING[k.missing] || MISSING.zero)}</span> : (
@@ -198,6 +198,7 @@ function KpiModal({ id, month, cur, onClose, onSaved }: { id: string; month: str
           <span className="kpi-value big">{fmtKpi(d.data.value, k.unit, cur)}</span>
           <span className="muted small">{d.data.month}</span>
         </div>
+        {d.data.unit_issue && <div className="notice warn">{d.data.unit_issue}</div>}
         <Chart kind="line" categories={d.data.series.map((s: any) => s.month)}
           series={[{ name: kpiName(k), values: d.data.series.map((s: any) => (s.value === null ? null : k.unit === "percent" ? s.value * 100 : s.value)) }]}
           format={k.unit === "money" ? "money" : undefined} currency={cur} />
