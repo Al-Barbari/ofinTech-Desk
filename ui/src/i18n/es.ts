@@ -1405,6 +1405,8 @@ const d: Record<string, string> = {
   "The busiest bank account": "La cuenta bancaria con más movimientos",
   "Closing balance on the statement": "Saldo final del extracto",
   "From the file: {0}": "Del archivo: {0}",
+  "No date in this statement shows whether the day or the month comes first. It was read month first, as statements in the United States are written. Check the dates above.": "Ninguna fecha de este extracto indica si va primero el día o el mes. Se ha leído con el mes primero, como se escriben los extractos en Estados Unidos. Compruebe las fechas de arriba.",
+  "No date in this statement shows whether the day or the month comes first. It was read day first. Check the dates above.": "Ninguna fecha de este extracto indica si va primero el día o el mes. Se ha leído con el día primero. Compruebe las fechas de arriba.",
   "Optional when the file has a balance column": "Opcional si el archivo tiene una columna de saldo",
   "Apply": "Aplicar",
   "Replace statement": "Reemplazar el extracto",

@@ -79,6 +79,13 @@ Upload the month's statement as Excel or CSV. The reader looks for a header row 
 
 Headings in English, Arabic, Spanish and French are recognised.
 
+**Dates written as numbers.** `04/07/2026` is the 4th of July or the 7th of April, and only a date with a number
+above 12 in it says which. The statement is read in one order throughout, settled by the dates in its own date
+column: a single `04/19/2026` makes every date in the file month first. When no date in the file shows the order,
+a workspace whose country is the United States is read month first and every other workspace day first, and the
+screen says under the statement that the file did not show it, so that the first and last dates can be checked.
+Dates such as `2026-07-04` and `4 Jul 2026` need no order.
+
 **Matching.** Each statement line in the month is matched to a ledger line on the bank account with the same amount
 (to the cent) dated within five days, nearest first. With several bank accounts, choose which one the statement
 belongs to; the default is the account with the most lines in the month.

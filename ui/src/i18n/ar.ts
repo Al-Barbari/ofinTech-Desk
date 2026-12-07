@@ -1405,6 +1405,8 @@ const d: Record<string, string> = {
   "The busiest bank account": "الحساب البنكي الأكثر حركة",
   "Closing balance on the statement": "الرصيد الختامي في كشف الحساب",
   "From the file: {0}": "من الملف: {0}",
+  "No date in this statement shows whether the day or the month comes first. It was read month first, as statements in the United States are written. Check the dates above.": "لا يوجد في هذا الكشف تاريخ يبيّن هل اليوم أولاً أم الشهر. قُرئ بالشهر أولاً، كما تُكتب الكشوف في الولايات المتحدة. راجع التاريخين أعلاه.",
+  "No date in this statement shows whether the day or the month comes first. It was read day first. Check the dates above.": "لا يوجد في هذا الكشف تاريخ يبيّن هل اليوم أولاً أم الشهر. قُرئ باليوم أولاً. راجع التاريخين أعلاه.",
   "Optional when the file has a balance column": "اختياري عند احتواء الملف على عمود للرصيد",
   "Apply": "تطبيق",
   "Replace statement": "استبدال كشف الحساب",

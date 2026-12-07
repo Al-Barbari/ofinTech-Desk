@@ -194,6 +194,17 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Fixed
 
+- **A bank statement written month first is dated in one order, not row by row.** The statement reader decided
+  the order of `04/07/2026` for each row on its own: in a statement from a United States bank it read `04/19/2026`
+  as the 19th of April and the `04/07/2026` above it as the 4th of July. Every line dated on or before the 12th
+  landed in the wrong month, the bank reconciliation looked for it there, and a statement for April read as running
+  from February to December (`first_date` 2026-02-04 and `last_date` 2026-12-04 on the invented eight-line
+  statement now in `fixtures/statements/example/month-first-dates`, against 2026-04-02 and 2026-04-30). The order
+  is now settled once for the statement from its date column and applied to every row. When no date in the file
+  shows it, a workspace in the United States is read month first, every other workspace day first as before, and
+  the close says under the statement that the file did not show the order. A balance column headed `Running Bal.`
+  is recognised. Reported with three two-line files in #47, which are the tests.
+
 - **The scheduler no longer reads the database on the event loop.** Every three seconds the scheduler asked, on
   the event loop's own thread, which Telegram connections to poll and which webhook deliveries are due; every
   fifteen seconds which workflows to start; and less often which workflows wait on e-mail (also on its very first

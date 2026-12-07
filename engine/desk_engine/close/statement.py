@@ -11,6 +11,7 @@ Whatever does not agree is shown as the unexplained difference.
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from typing import Any
 
@@ -34,7 +35,7 @@ OUT_WORDS = ["debit", "debits", "withdrawal", "withdrawals", "money out", "paid 
              "مسحوبات", "cargo", "cargos", "retiros", "debit euros"]
 IN_WORDS = ["credit", "credits", "deposit", "deposits", "money in", "paid in", "receipts", "دائن", "ايداع", "ايداعات",
             "abono", "abonos", "ingresos", "credit euros"]
-BALANCE_WORDS = ["balance", "running balance", "closing balance", "الرصيد", "saldo", "solde"]
+BALANCE_WORDS = ["balance", "running balance", "running bal", "closing balance", "الرصيد", "saldo", "solde"]
 
 FEE_WORDS = [norm(w) for w in ("fee", "fees", "charge", "charges", "commission", "service charge", "bank charge",
                                "رسوم", "عمولة", "عمولات", "comision", "comisiones", "frais", "commission")]
@@ -45,6 +46,43 @@ BANK_CHARGE_ACCOUNT = [norm(w) for w in ("bank charge", "bank charges", "bank fe
 INTEREST_INCOME_ACCOUNT = [norm(w) for w in ("interest income", "interest received", "ايرادات فوائد", "ايراد فوائد",
                                              "ingresos por intereses", "produits financiers", "interets recus")]
 MATCH_DAYS = 5
+# 04/07/2026 is the 4th of July or the 7th of April. Only a date with a number above 12 in it says which.
+_NUMERIC_DATE = re.compile(r"^(\d{1,2})[/.\-](\d{1,2})[/.\-]\d{2,4}$")
+#: Where a statement is written month first. Used only when no date in the file shows the order.
+MONTH_FIRST_COUNTRIES = {"US"}
+
+
+def date_order(cells: list[Any], country: str | None = None) -> dict[str, Any] | None:
+    """The one order a statement's numeric dates are read in, and what it rests on.
+
+    ``by`` is "file" when a date in the file shows the order (19/07 or 07/19), "country" when none does and the
+    workspace is in a country that writes the month first, and "assumed" when none does and the day is taken first
+    as before. ``either`` counts the dates that read both ways: when ``by`` is not "file" those are the dates the
+    reader could not tell, and the caller is told rather than left with one reading picked in silence. None when
+    the file has no date of this kind (2026-07-04, 4 Jul 2026 and a spreadsheet's own dates need no order).
+    """
+    day_first = month_first = either = 0
+    for cell in cells:
+        m = _NUMERIC_DATE.match(cell.strip()) if isinstance(cell, str) else None
+        if not m:
+            continue
+        a, b = int(m[1]), int(m[2])
+        if a > 12 >= b:
+            day_first += 1
+        elif b > 12 >= a:
+            month_first += 1
+        elif a != b and a <= 12 and b <= 12:
+            either += 1
+    if not (day_first or month_first or either):
+        return None
+    rows = {"day_first": day_first, "month_first": month_first, "either": either}
+    if day_first != month_first:
+        # Both kinds in one file is a file that contradicts itself: the dates that read one way only are read
+        # that way, and the rest follow the larger number.
+        return {"order": "MDY" if month_first > day_first else "DMY", "by": "file", "rows": rows}
+    if (country or "").upper() in MONTH_FIRST_COUNTRIES:
+        return {"order": "MDY", "by": "country", "rows": rows}
+    return {"order": "DMY", "by": "assumed", "rows": rows}
 
 
 def _col(header: list[str], words: list[str]) -> int | None:
@@ -58,9 +96,12 @@ def _col(header: list[str], words: list[str]) -> int | None:
     return None
 
 
-def read_statement(data: bytes, filename: str) -> dict[str, Any]:
+def read_statement(data: bytes, filename: str, country: str | None = None) -> dict[str, Any]:
     """Statement lines (date, description, amount with money in positive) and the closing balance if the file has a
-    balance column. Raises Invalid naming what is missing."""
+    balance column. Raises Invalid naming what is missing.
+
+    Dates written as numbers (04/07/2026) are read in one order for the whole statement, settled by ``date_order``
+    from the date column; ``country`` is the workspace's, and decides only when the file shows nothing."""
     from ..data.importer import parse_date, parse_number, read_workbook
 
     words = {"date": [norm(w) for w in DATE_WORDS], "desc": [norm(w) for w in DESC_WORDS],
@@ -77,9 +118,17 @@ def read_statement(data: bytes, filename: str) -> dict[str, Any]:
                 continue
             c_desc, c_bal = _col(header, words["desc"]), _col(header, words["balance"])
             lines: list[dict[str, Any]] = []
+            # One order for the statement, not one per row. Read row by row, 04/07/2026 was the 4th of July and
+            # the 04/19/2026 under it the 19th of April: two calendars in one file, and every line dated on or
+            # before the 12th of a month-first statement landed in the wrong month.
+            order = date_order([r[c_date] for r in table.raw[hi + 1:] if len(r) > c_date], country)
             for n, raw in enumerate(table.raw[hi + 1:], start=hi + 2):
                 raw = list(raw) + [None] * len(header)
-                d = parse_date(raw[c_date]) if raw[c_date] not in (None, "") else None
+                d = None
+                if raw[c_date] not in (None, ""):
+                    # A date that cannot be read in the statement's order (19/07 in a month-first file) has only
+                    # one reading, and gets it.
+                    d = (parse_date(raw[c_date], order["order"]) if order else None) or parse_date(raw[c_date])
                 if isinstance(d, date) and d.year < 1800:
                     # 1447-05-03 is a Hijri date, which the general reader is happy to read as the year 1447. A
                     # month is reconciled and closed in this calendar, so the line is left out rather than dated
@@ -107,7 +156,8 @@ def read_statement(data: bytes, filename: str) -> dict[str, Any]:
                 last = [x for x in ordered if x["balance"] is not None][-1]
                 closing = {"date": last["date"], "amount": last["balance"]}
             return {"sheet": table.name, "header_row": hi + 1, "lines": lines, "closing": closing,
-                    "first_date": min(x["date"] for x in lines), "last_date": max(x["date"] for x in lines)}
+                    "first_date": min(x["date"] for x in lines), "last_date": max(x["date"] for x in lines),
+                    "date_order": order}
     raise Invalid("No bank statement table was found: the file needs a date column and either an amount column or "
                   "money-in and money-out columns, under a header row.", code="not_a_statement")
 
