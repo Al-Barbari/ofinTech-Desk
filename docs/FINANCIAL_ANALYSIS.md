@@ -193,12 +193,15 @@ or add a KPI with its own formula, unit and direction. Changes are audited.
 **Units.** A formula's unit is worked out from its parts and compared with the unit the KPI declares. A balance
 (money held at a date) is money; a flow (money over a period) is money per period. So a balance divided by a flow is
 a time (days or months), money divided by money is a ratio or percent, and a flow divided by a balance is a return,
-shown as a percent. Adding a balance to a flow, flows over different periods, or money to a plain number is refused.
+shown as a percent. Adding a balance to a flow, flows over different periods, or money to a ratio is refused.
 A new KPI whose formula does not give its unit is not saved, and the message names the part that does not fit; a
-formula saved before this check, or a changed standard formula, keeps working and is flagged on its card. Numbers
-carry no unit, so 91.25 is read as a number of days only because the formula around it is a time. Two standard KPIs
-are kept as finance practice writes them: the collection rate adds opening receivables to invoices, and net debt to
-EBITDA is quoted as a multiple although it is, strictly, years of EBITDA.
+formula saved before this check, or a changed standard formula, keeps working and is flagged on its card. A number
+multiplied or divided is a plain number, so 91.25 is read as a number of days only because the formula around it is
+a time; a number added to, subtracted from or compared with something takes its unit, so a cap, a target or an
+offset fits (`MIN(runway, 24)`, `dso - 30`, `revenue - 10000`). Two standard KPIs are kept as finance practice writes
+them: the collection rate adds opening receivables to invoices, and net debt to EBITDA is quoted as a multiple
+although it is, strictly, years of EBITDA. While they keep their standard formula, another formula that uses them
+reads them in the unit they declare, so `net_debt_to_ebitda / 2` is a ratio.
 
 **Drill-down.** Opening a KPI shows:
 

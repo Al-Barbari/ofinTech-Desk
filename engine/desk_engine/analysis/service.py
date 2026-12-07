@@ -11,7 +11,7 @@ from ..errors import Forbidden, Invalid, NotFound
 from ..web import role_at_least
 from . import forecast as fc
 from .formula import parse
-from .kpis import BY_ID, CATEGORIES, UNITS, Evaluator, check_formula, definitions
+from .kpis import BY_ID, CATEGORIES, UNITS, Evaluator, check_formula, declared_units, definitions
 from .ledger import MEASURES, Ledger, opening_from_balance_sheet
 from .roles import ROLES, accounts_with_roles, role_fits
 from .units import unit_issue
@@ -154,7 +154,7 @@ class Analysis:
                     others[other] = parse(k["formula"])
                 except Invalid:
                     continue
-            if issue := unit_issue(parse(text), unit, others):
+            if issue := unit_issue(parse(text), unit, others, declared_units(defs.values())):
                 raise Invalid(f"{issue} Change the formula or the unit.", code="bad_unit")
         cur = self.engine.db.one("SELECT * FROM kpi_settings WHERE workspace_id = ? AND kpi_id = ?", (ws_id, kid)) or {}
         vals = {k: cur.get(k) for k in ("name", "category", "formula", "unit", "direction", "target", "warn")}

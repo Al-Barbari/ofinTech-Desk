@@ -7,6 +7,7 @@ one unusual month does not swing them; returns use twelve months.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from ..errors import Invalid
@@ -109,6 +110,11 @@ UNIT_EXCEPTIONS = {
 }
 
 
+def declared_units(defs: Iterable[dict[str, Any]]) -> dict[str, str]:
+    """The listed exceptions still on their standard formula: other formulas read them by their declared unit."""
+    return {k["id"]: k["unit"] for k in defs if k["id"] in UNIT_EXCEPTIONS and k["formula"] == k.get("standard_formula")}
+
+
 def definitions(settings: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     """The catalogue with the workspace's changes applied, plus its own KPIs."""
     out = []
@@ -158,10 +164,11 @@ class Evaluator:
                 self.nodes[k["id"]] = parse(k["formula"])
             except Invalid as exc:
                 self.errors[k["id"]] = exc.message
+        declared = declared_units(defs)
         self.unit_issues = {
             k["id"]: issue for k in defs
-            if k["id"] in self.nodes and not (k["formula"] == k.get("standard_formula") and k["id"] in UNIT_EXCEPTIONS)
-            and (issue := unit_issue(self.nodes[k["id"]], k["unit"], self.nodes))
+            if k["id"] in self.nodes and k["id"] not in declared
+            and (issue := unit_issue(self.nodes[k["id"]], k["unit"], self.nodes, declared))
         }
 
     def value(self, name: str, i: int, stack: tuple[str, ...] = ()) -> float | None:

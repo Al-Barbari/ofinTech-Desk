@@ -5,17 +5,18 @@ from __future__ import annotations
 import unittest
 
 from desk_engine.analysis.formula import parse
-from desk_engine.analysis.kpis import CATALOG, UNIT_EXCEPTIONS
+from desk_engine.analysis.kpis import CATALOG, UNIT_EXCEPTIONS, declared_units, definitions
 from desk_engine.analysis.units import show, unit_issue
 
 from .helpers import Harness
 from .test_financial_analysis import ledger_lines
 
 BUILT_IN = {k["id"]: parse(k["formula"]) for k in CATALOG}
+DECLARED = declared_units(definitions({}))
 
 
 def issue(text: str, unit: str) -> str | None:
-    return unit_issue(parse(text), unit, BUILT_IN)
+    return unit_issue(parse(text), unit, BUILT_IN, DECLARED)
 
 
 class Rules(unittest.TestCase):
@@ -44,7 +45,26 @@ class Rules(unittest.TestCase):
         self.assertIsNone(issue("SUMN(ocf, 3) + SUMN(icf, 3)", "money"))
 
     def test_money_plus_a_ratio_is_an_error(self) -> None:
-        self.assertIn("with a ratio (0.5)", issue("revenue + 0.5", "money"))
+        self.assertIn("with a ratio (gross_profit / revenue)", issue("revenue + gross_profit / revenue", "money"))
+
+    def test_a_number_added_or_compared_takes_the_unit_of_the_rest(self) -> None:
+        self.assertIsNone(issue("MIN(cash / IFPOS(SUMN(burn, 3) / 3), 24)", "months"))
+        self.assertIsNone(issue("dso - 30", "days"))
+        self.assertIsNone(issue("revenue - 10000", "money"))
+        self.assertIsNone(issue("MAX(1, 2)", "ratio"))
+        # Multiplied, a number is still a plain number: money times 2 is not days.
+        self.assertIn("gives money over a period", issue("revenue * 2", "days"))
+
+    def test_a_standard_exception_brings_its_declared_unit(self) -> None:
+        self.assertEqual(set(DECLARED), set(UNIT_EXCEPTIONS))
+        self.assertIsNone(issue("collection_rate * 100", "ratio"))
+        self.assertIsNone(issue("net_debt_to_ebitda / 2", "ratio"))
+        self.assertIn("gives a ratio", issue("net_debt_to_ebitda", "days"))
+
+    def test_a_changed_exception_is_read_from_its_formula(self) -> None:
+        changed = declared_units(definitions({"net_debt_to_ebitda": {"formula": "net_debt / SUMN(ebitda, 3)"}}))
+        self.assertNotIn("net_debt_to_ebitda", changed)
+        self.assertIn("collection_rate", changed)
 
     def test_a_profit_over_a_balance_is_a_return_shown_as_a_percent(self) -> None:
         self.assertIsNone(issue("SUMN(net_profit, 12) / AVGBAL(equity)", "percent"))
@@ -82,6 +102,14 @@ class Saving(unittest.TestCase):
 
     def cards(self) -> dict[str, dict]:
         return {k["id"]: k for k in self.h.api("GET", f"/api/w/{self.ws}/analysis")["kpis"]}
+
+    def test_a_custom_kpi_on_a_standard_exception_or_with_a_cap_is_saved(self) -> None:
+        self.put("lev_half", {"name": "Half leverage", "unit": "ratio", "formula": "net_debt_to_ebitda / 2"})
+        self.put("runway_cap", {"name": "Runway, capped", "unit": "months",
+                                "formula": "MIN(cash / IFPOS(SUMN(burn, 3) / 3), 24)"})
+        cards = self.cards()
+        self.assertIsNone(cards["lev_half"]["unit_issue"])
+        self.assertIsNone(cards["runway_cap"]["unit_issue"])
 
     def test_a_custom_kpi_whose_formula_does_not_give_its_unit_is_refused(self) -> None:
         refused = self.put("rent_days", {"name": "Rent days", "unit": "days", "formula": "opex / revenue"}, 422)
