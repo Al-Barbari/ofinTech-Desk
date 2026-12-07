@@ -9,8 +9,10 @@ over a period (a flow) is money per period. The rules then follow from arithmeti
     cash + SUMN(revenue, 3)                    a balance added to a flow: refused
     SUMN(ocf, 3) + SUMN(icf, 12)               flows over different periods: refused
 
-Numbers carry no unit, so the checker cannot tell whether 91.25 means days in a quarter; it checks that a formula
-is a time, not which length of time. The unit ``number`` is free-form and not checked. Currency is out of scope.
+A number multiplied or divided is a plain number, so the checker cannot tell whether 91.25 means days in a quarter;
+it checks that a formula is a time, not which length of time. A number added to, subtracted from or compared with
+something takes its unit, so a cap, a target or an offset fits: ``MIN(runway, 24)``, ``dso - 30``. The unit ``number``
+is free-form and not checked. Currency is out of scope.
 """
 
 from __future__ import annotations
@@ -46,6 +48,8 @@ class Dim:
 
 
 NUMBER = Dim(0, 0)
+# The dimension a declared unit stands for; money is left out, since it may be a balance or a flow.
+DECLARED = {"days": Dim(0, 1), "months": Dim(0, 1), "percent": NUMBER, "ratio": NUMBER}
 
 
 class UnitMismatch(Exception):
@@ -83,8 +87,13 @@ def _wrap(child: Any, op: str, right: bool = False) -> str:
     return text
 
 
-def dimension(node: Any, kpis: dict[str, Any], seen: tuple[str, ...] = ()) -> Dim:
-    """The dimension of a parsed formula. ``kpis`` maps KPI ids to their parsed formulas."""
+def dimension(node: Any, kpis: dict[str, Any], seen: tuple[str, ...] = (),
+              declared: dict[str, str] | None = None) -> Dim:
+    """The dimension of a parsed formula. ``kpis`` maps KPI ids to their parsed formulas; a KPI named in
+    ``declared`` brings the unit it declares instead of the unit of its formula."""
+    def dim(child: Any, now_seen: tuple[str, ...] = seen) -> Dim:
+        return dimension(child, kpis, now_seen, declared)
+
     if isinstance(node, Num):
         return NUMBER
     if isinstance(node, Name):
@@ -93,27 +102,29 @@ def dimension(node: Any, kpis: dict[str, Any], seen: tuple[str, ...] = ()) -> Di
             if kind == "snapshot" or node.n in SHARES:
                 return NUMBER
             return Dim(1, 0) if kind == "stock" else Dim(1, -1, 1)
+        if declared and declared.get(node.n) in DECLARED:
+            return DECLARED[declared[node.n]]
         if node.n in kpis and node.n not in seen:
-            return dimension(kpis[node.n], kpis, (*seen, node.n))
+            return dim(kpis[node.n], (*seen, node.n))
         return NUMBER  # unknown names and loops are reported elsewhere
     if isinstance(node, Op):
-        a, b = dimension(node.a, kpis, seen), dimension(node.b, kpis, seen)
+        a, b = dim(node.a), dim(node.b)
         if node.op in "+-":
             return _same(node, [(node.a, a), (node.b, b)])
         sign = 1 if node.op == "*" else -1
         return Dim(a.money + sign * b.money, a.time + sign * b.time)
-    inner = dimension(node.args[0], kpis, seen)
+    inner = dim(node.args[0])
     if node.f == "SUMN":
         months = int(node.args[1].v)
         return Dim(inner.money, inner.time, inner.period * months if inner.period else None)
     if node.f in {"MIN", "MAX"}:
-        return _same(node, [(arg, dimension(arg, kpis, seen)) for arg in node.args])
+        return _same(node, [(arg, dim(arg)) for arg in node.args])
     return inner  # AVGN, PREV, AVGBAL, IFPOS and ABS keep the unit of what they read
 
 
 def _same(node: Any, parts: list[tuple[Any, Dim]]) -> Dim:
-    """Parts that are added, subtracted or compared must share a unit; a literal zero fits any unit."""
-    kept = [(n, d) for n, d in parts if n != Num(0.0)]
+    """Parts that are added, subtracted or compared must share a unit; a literal number takes the unit of the rest."""
+    kept = [(n, d) for n, d in parts if not isinstance(n, Num)]
     if not kept:
         return NUMBER
     first_node, first = kept[0]
@@ -128,12 +139,12 @@ def _same(node: Any, parts: list[tuple[Any, Dim]]) -> Dim:
     return Dim(first.money, first.time, periods.pop() if len(periods) == 1 else None)
 
 
-def unit_issue(node: Any, unit: str, kpis: dict[str, Any]) -> str | None:
+def unit_issue(node: Any, unit: str, kpis: dict[str, Any], declared: dict[str, str] | None = None) -> str | None:
     """Why the formula does not give the declared unit, naming the part that does not fit; None when it does."""
     if unit not in FITS:
         return None
     try:
-        d = dimension(node, kpis)
+        d = dimension(node, kpis, declared=declared)
     except UnitMismatch as exc:
         return exc.message
     if d.powers in FITS[unit]:
