@@ -4,8 +4,11 @@
 // Strings are found as tr("...") and N("...") literals in src/.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../src");
+// fileURLToPath, not URL.pathname: the pathname of file:///C:/Users/... is /C:/Users/..., which path.resolve puts
+// under the current drive (C:\C:\Users\...), and a space in a folder's name arrives as %20.
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
 const keys = new Set();
 function walk(dir) {
   for (const f of fs.readdirSync(dir)) {

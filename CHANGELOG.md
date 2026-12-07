@@ -197,6 +197,10 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Fixed
 
+- **The translation check runs on Windows and from a folder with a space in its name.** `ui/scripts/i18n.mjs`
+  found its own folder with `new URL(import.meta.url).pathname`, which on Windows is `/C:/Users/…` and resolved
+  to `C:\C:\Users\…`, and anywhere turned a space into `%20`: `npm run i18n:check` stopped with `ENOENT` before
+  reading a file. It now uses `fileURLToPath`. Reported by a contributor on Windows in #87.
 - **A bank statement written month first is dated in one order, not row by row.** The statement reader decided
   the order of `04/07/2026` for each row on its own: in a statement from a United States bank it read `04/19/2026`
   as the 19th of April and the `04/07/2026` above it as the 4th of July. Every line dated on or before the 12th
