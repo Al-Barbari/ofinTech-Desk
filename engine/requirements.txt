@@ -1,8 +1,8 @@
 # Runtime dependencies of the OfinTech Desk engine (all permissive licences; see LICENSES.md).
 starlette==1.10.0
-uvicorn==0.54.0
+uvicorn==0.55.0
 pydantic==2.14.4
-httpx2==2.16.2
+httpx2==2.18.0
 mcp==2.3.0
 openpyxl==3.1.5
 Pillow==13.0.0
@@ -14,5 +14,5 @@ python-docx==1.2.0
 # python-docx's XML library, pinned here because python-docx accepts any version: on 27 Nov 2026 lxml 6.2.0
 # came out before its arm64 wheel, so the image tried to compile it and failed. A new version arrives through
 # Dependabot, with CI to show it builds.
-lxml==6.2.0
+lxml==6.2.1
 numpy==2.5.3
