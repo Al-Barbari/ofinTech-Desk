@@ -18,7 +18,7 @@
   <a href="ROADMAP.md">Roadmap</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
   <a href="SECURITY.md">Security policy</a> ·
-  <a href="https://discord.gg/hbzN6udBM">Discord</a>
+  <a href="https://discord.gg/xwmqhkSHNk">Discord</a>
 </p>
 
 <p align="center">
