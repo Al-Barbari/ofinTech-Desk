@@ -49,7 +49,12 @@ search_documents: keyword ranking + semantic ranking merged with reciprocal rank
   clear message.
 - **Citations.** Search results come back numbered. The answer cites them, and the app shows the sources under the
   answer; clicking one opens the document at that page. The figure check also counts numbers taken from passages
-  as verified.
+  as verified. Each citation is then held to its own passage, in code and with the figure check's tolerances: a
+  figure, amount or date in a sentence that cites `[n]` must be in passage `n`. Under the answer the app notes a
+  figure cited to a passage that does not hold it (naming the passage that does, when one does) and a citation to a
+  number no search returned. The figures you gave and figures recomputed from others are not held to a passage. The
+  short cited answer of workspace search is checked the same way. Whether a sentence without figures is supported by
+  its passage is not checked.
 
 ## Files attached in the assistant
 

@@ -92,6 +92,13 @@ class Search(unittest.TestCase):
         self.assertEqual([s["kind"] for s in a["sources"]], ["memory", "conversations"])
         self.assertIn("Answer the question using only the numbered sources", h.llm.calls[-1]["messages"][0]["content"])
         self.assertEqual(h.llm.calls[-1].get("tools"), None)  # no tool schemas: a small, cheap call
+        self.assertNotIn("citation_issues", a)
+        h.llm.script = ["The Q3 audit fee of 7,250.50 was accrued [1]. See also [40]."]
+        a = h.api("POST", f"/api/w/{ws}/search", json={"query": "where do audit fee accruals go?", "answer": True})["answer"]
+        wrong, missing = a["citation_issues"]
+        self.assertEqual((wrong["figure"], wrong["cited"]), ("7,250.50", [1]))
+        self.assertIsNone(wrong["found_in"])  # no snippet shown to the model holds it
+        self.assertEqual(missing, {"problem": "no_such_passage", "citation": 40})
 
 
 class DriveFolder(unittest.TestCase):

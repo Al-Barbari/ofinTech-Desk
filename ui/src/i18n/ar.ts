@@ -2065,5 +2065,8 @@ const d: Record<string, string> = {
   "Profit is not shown because the ledger has no income or cost lines in the year.": "بطاقة الربح غير معروضة لأن الدفتر لا يحتوي على أسطر إيرادات أو تكاليف خلال السنة.",
   "Some cards are not shown because the ledger has no revenue in the year.": "بعض البطاقات غير معروضة لأن الدفتر لا يحتوي على إيرادات خلال السنة.",
   "Over the last {n} months the business took in more cash than it spent": "خلال آخر {n} أشهر دخل إلى المنشأة نقد أكثر مما أنفقت",
+  "[{n}] is cited, but no passage has that number.": "تم الاستشهاد بـ [{n}]، لكن لا يوجد مقطع بهذا الرقم.",
+  "{figure} is cited to {cited} but is in passage [{found}].": "يُنسب {figure} إلى {cited} لكنه موجود في المقطع [{found}].",
+  "{figure} is cited to {cited} but is in none of the passages.": "يُنسب {figure} إلى {cited} لكنه غير موجود في أي مقطع.",
 };
 export default d;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { post } from "../lib/api";
 import { useApp, wsPath } from "../lib/app";
 import { fmtRelative } from "../lib/format";
-import { Empty, ErrorBox, Icon, PageHead, errorText, go, query } from "../components/ui";
+import { CitationIssues, Empty, ErrorBox, Icon, PageHead, errorText, go, query } from "../components/ui";
 import { N, tr } from "../lib/i18n";
 
 const KINDS: [string, string, string][] = [
@@ -72,6 +72,7 @@ export function SearchPage(): ReactNode {
           {answer.code
             ? <p className="muted" role="status" style={{ margin: 0 }}>{tr("The model's answer was cut off or empty, so none is shown. The matches below are unaffected; ask again for an answer.")}</p>
             : <p style={{ margin: 0, lineHeight: 1.6 }}>{answer.text}</p>}
+          <CitationIssues issues={answer.citation_issues} />
           {answer.sources.length > 0 && <ol className="sources" style={{ marginTop: 10 }}>{answer.sources.map((s: any) => (
             <li key={s.n} value={s.n}><button className="linklike" onClick={() => s.link && (/^https?:/.test(s.link) ? window.open(s.link) : go(s.link))}>
               {s.title}{s.page ? `, page ${s.page}` : ""}</button> <span className="xs muted">{s.kind}</span></li>))}</ol>}

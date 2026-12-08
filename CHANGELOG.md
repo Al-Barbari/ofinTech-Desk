@@ -7,6 +7,11 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Added
 
+- **Each citation is held to its own passage.** A figure, amount or date in a sentence that cites `[n]` must be in
+  passage `n`, checked in code with the figure check's matching. A figure cited to a passage that does not hold it
+  is noted under the answer with the passage that does, and a citation to a number no search returned is noted too.
+  The short cited answer of workspace search is checked the same way. No model is called (#108).
+
 - **How well the trigger words choose tool groups is measured.** `fixtures/tool-routing/messages.csv` holds 200
   invented first messages (50 requests in English, Arabic, Spanish and French), each labelled with the tool groups
   it needs. A new engine test routes them, prints recall and precision per group, and fails if any figure falls
