@@ -38,6 +38,14 @@ def to_openai_messages(messages: list[ChatMessage]) -> list[dict[str, Any]]:
             })
         elif m.role == "tool":
             out.append({"role": "tool", "tool_call_id": m.tool_call_id, "content": m.content})
+        elif m.role == "user" and m.images:
+            parts: list[dict[str, Any]] = []
+            if m.content:
+                parts.append({"type": "text", "text": m.content})
+            for img in m.images:
+                parts.append({"type": "image_url",
+                              "image_url": {"url": f"data:{img.mime_type};base64,{img.data_b64}"}})
+            out.append({"role": "user", "content": parts})
         else:
             out.append({"role": m.role, "content": m.content})
     return out
@@ -95,6 +103,19 @@ _REFUSES_STREAM_OPTIONS: set[str] = set()
 _UNKNOWN_FIELD = ("stream_options", "include_usage", "extra inputs", "extra_forbidden", "unrecognized",
                   "unknown field", "unknown parameter", "unexpected field", "additional properties")
 
+# Models/endpoints that refused image blocks with 400/422: remembered so later calls fail immediately without a round-trip.
+_REFUSES_VISION: set[tuple[str, str]] = set()
+_VISION_UNSUPPORTED = ("image_url", "image input", "images are not supported", "does not support image",
+                       "does not support vision", "not a multimodal", "vision is not enabled",
+                       "unsupported content type", "expected a string")
+
+
+def _is_vision_refusal(status: int, body: str) -> bool:
+    low = body.lower()
+    if any(phrase in low for phrase in _VISION_UNSUPPORTED):
+        return True
+    return status in (400, 422) and "image" in low and any(w in low for w in ("unsupported", "not support", "invalid", "cannot"))
+
 
 class OpenAICompatible:
     def __init__(self, *, label: str, base_url: str, api_key: str | None, model: str,
@@ -140,6 +161,10 @@ class OpenAICompatible:
 
     async def stream(self, messages: list[ChatMessage], tools: list[ToolSpec], *,
                      temperature: float | None = None, max_tokens: int | None = None) -> AsyncIterator[StreamEvent]:
+        has_images = any(m.images for m in messages)
+        if has_images and (self.base_url, self.model) in _REFUSES_VISION:
+            raise UpstreamError(f"{self.label} ({self.model}) does not accept image input.",
+                                code="vision_unsupported")
         name_map = {safe_tool_name(t.name): t.name for t in tools}
         body: dict[str, Any] = {
             "model": self.model,
@@ -171,13 +196,13 @@ class OpenAICompatible:
             async with self._client() as client:
                 async with client.stream("POST", f"{self.base_url}/chat/completions", headers=self._headers(),
                                          json=body) as resp:
-                    if resp.status_code in (400, 422) and self.stream_usage:
-                        # A server that does not know the field may refuse the request. When the refusal reads
-                        # like that (it names the field, or speaks of an unknown or extra one, or is a 422), the
-                        # request is tried once more without it, and a server that then answers is remembered.
-                        # Any other 400 is a permanent error, and a permanent error is not retried.
+                    if resp.status_code in (400, 422) and (self.stream_usage or has_images):
                         text = (await resp.aread()).decode(errors="replace")
-                        if resp.status_code == 422 or any(w in text.lower() for w in _UNKNOWN_FIELD):
+                        if has_images and _is_vision_refusal(resp.status_code, text):
+                            _REFUSES_VISION.add((self.base_url, self.model))
+                            raise UpstreamError(f"{self.label} ({self.model}) does not accept image input: {text[:240]}",
+                                                code="vision_unsupported", details={"status": resp.status_code})
+                        if self.stream_usage and (resp.status_code == 422 or any(w in text.lower() for w in _UNKNOWN_FIELD)):
                             self.stream_usage = False
                             try:
                                 async for ev in self.stream(messages, tools, temperature=temperature, max_tokens=max_tokens):
