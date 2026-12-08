@@ -20,8 +20,8 @@ rather not open a pull request, the issue form
 [*A bank statement is not read correctly*](https://github.com/OfinTech/ofinTech-Dask/issues/new?template=statement-not-read.yml)
 asks for the top of the file with invented figures and what the file says.
 
-Four shapes are in the corpus: two examples, `sa`, and a `gb` workbook whose statement is the second tab. Everything
-below has never been read — the `gb` row is still open because the shape there is the date, not the workbook:
+Six shapes are in the corpus: three examples, `sa`, `np`, and a `gb` workbook whose statement is the second tab.
+Everything below has never been read:
 
 | Wanted | Why it is awkward |
 |---|---|
