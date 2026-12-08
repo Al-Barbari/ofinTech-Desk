@@ -7,6 +7,11 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Added
 
+- **A statement is read from a workbook's second tab.** `fixtures/statements/gb/multi-sheet-summary/` is the first
+  corpus fixture whose statement is one sheet among several: an invented account summary on the first tab, the
+  transactions on the second under a letterhead, eight rows of money-in / money-out with a running balance. The
+  reader takes the statement table and leaves the summary alone, and the shape is re-read on every build (#19).
+
 - **Each citation is held to its own passage.** A figure, amount or date in a sentence that cites `[n]` must be in
   passage `n`, checked in code with the figure check's matching. A figure cited to a passage that does not hold it
   is noted under the answer with the passage that does, and a citation to a number no search returned is noted too.

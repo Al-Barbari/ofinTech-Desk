@@ -1,0 +1,14 @@
+{
+  "about": "A workbook where the statement is the second tab: the first tab is the account summary, so the reader has to find the statement table on another sheet.",
+  "country": "gb",
+  "bank": "Northgate Business Bank (invented)",
+  "file": "statement.xlsx",
+  "invented": true,
+  "expect": {
+    "lines": 8,
+    "first_date": "2026-06-02",
+    "last_date": "2026-06-30",
+    "total": 5174.16,
+    "closing": { "date": "2026-06-30", "amount": 17654.16 }
+  }
+}

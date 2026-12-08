@@ -25,11 +25,13 @@ What the corpus holds today — `fixtures/statements/`:
 | `example` | money-in / money-out columns under a letterhead |
 | `example` | one signed amount column, minus after the figure, negatives in brackets |
 | `sa` | one joined column, Arabic-Indic digits |
+| `gb` | the statement on the second tab of a workbook, an account summary on the first |
 
-Three shapes, one country. `engine/tests/test_statement_corpus.py` reads every one on every build, so a shape
-that is read today keeps being read while the reader is changed for somebody else's bank. **Contributing one needs
-no code and no real statement** — [`fixtures/README.md`](fixtures/README.md), and
-[`docs/WANTED.md`](docs/WANTED.md) names what is missing.
+Four shapes. `gb` is the first one whose statement is not the whole file: the reader has to find the statement
+table among the sheets, which is how most banks ship a statement. `engine/tests/test_statement_corpus.py` reads
+every one on every build, so a shape that is read today keeps being read while the reader is changed for somebody
+else's bank. **Contributing one needs no code and no real statement** — [`fixtures/README.md`](fixtures/README.md),
+and [`docs/WANTED.md`](docs/WANTED.md) names what is missing.
 
 ### Charts of accounts
 
