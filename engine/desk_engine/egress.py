@@ -332,7 +332,7 @@ class MaskedModel:
     async def stream(self, messages: list[Any], tools: list[Any], **kw: Any) -> Any:
         if not self.allow_images and any(getattr(m, "images", None) for m in messages):
             raise Forbidden("Sending document images to cloud models is off for this workspace. Enable cloud vision "
-                            "in Settings ? Data boundaries, or use a local model.", code="egress_blocked")
+                            "in Settings -> Data boundaries, or use a local model.", code="egress_blocked")
         async for event in self.inner.stream(mask_messages(messages), tools, **kw):
             yield event
 

@@ -594,7 +594,7 @@ class Agent:
                     elif vision_blocked_by_policy and vision_fallback_note is None:
                         vision_fallback_note = (
                             "[Note: Sending document images to cloud models is off by default for this workspace "
-                            "(Settings ? Data boundaries). Rely on any extracted/OCR text above; if no text layer was "
+                            "(Settings -> Data boundaries). Rely on any extracted/OCR text above; if no text layer was "
                             "extracted, explain that cloud vision is disabled for this workspace or use a local model / "
                             "Tesseract OCR.]"
                         )
