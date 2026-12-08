@@ -19,7 +19,6 @@ from desk_engine.llm import oci as oci_mod
 from desk_engine.llm import openai_compat as openai_mod
 from desk_engine.llm.anthropic import AnthropicModel
 from desk_engine.llm.base import ChatMessage, ImageInput, complete
-from desk_engine.llm.catalog import CATALOG
 from desk_engine.llm.oci import OCIModel
 from desk_engine.llm.openai_compat import OpenAICompatible
 from desk_engine.llm.registry import build_model
@@ -84,7 +83,6 @@ class VisionModelInput(unittest.TestCase):
         with_img = ChatMessage("user", "Check this", images=[img])
         restored = ChatMessage.from_dict(with_img.to_dict())
         self.assertEqual(restored.images, [img])
-        self.assertTrue(all(p.supports_vision for p in CATALOG.values()))
 
     def test_openai_compatible_image_payload_and_refusal_cache(self) -> None:
         router = Router()
@@ -211,6 +209,64 @@ class VisionModelInput(unittest.TestCase):
             self.assertIn("SA44 **** 1234", parts[0]["text"])
             self.assertNotIn("2000 0001 2345 6789", parts[0]["text"])
             self.assertEqual(parts[1]["type"], "image_url")
+        finally:
+            h.close()
+
+
+    def test_image_validation_errors_are_not_cached_as_vision_refusals(self) -> None:
+        router = Router()
+        img = synthetic_png()
+        model = OpenAICompatible(label="Stub", base_url="https://api.example.test/v1", api_key="k",
+                                 model="vision-cap", transport=router.transport())
+
+        for msg in (
+            "Invalid image: the file is larger than 20 MB",
+            "Invalid base64 image data",
+            '{"detail":[{"msg":"expected a string"}]}',
+        ):
+            router.add("POST", "https://api.example.test/v1/chat/completions",
+                       lambda req, m=msg: httpx.Response(400, json={"error": {"message": m}}))
+            with self.assertRaises(UpstreamError) as ctx:
+                run(complete(model, [ChatMessage("user", "Read figure", images=[img])]))
+            self.assertEqual(ctx.exception.code, "llm_error")
+            self.assertNotIn((model.base_url, model.model), openai_mod._REFUSES_VISION)
+
+        # A subsequent valid image request still goes through.
+        router.add("POST", "https://api.example.test/v1/chat/completions",
+                   lambda req: sse_openai("Read ok after oversized image"))
+        res = run(complete(model, [ChatMessage("user", "Read figure", images=[img])]))
+        self.assertEqual(res.text, "Read ok after oversized image")
+
+    def test_cloud_vision_off_by_default_blocks_non_local_images(self) -> None:
+        router = Router()
+        captured: list[dict[str, Any]] = []
+
+        def cloud_handler(req: httpx.Request) -> httpx.Response:
+            captured.append(json.loads(req.content))
+            return sse_openai("Cloud vision ok")
+
+        router.add("POST", "https://api.openai.com/v1/chat/completions", cloud_handler)
+        h = Harness(router=router)
+        try:
+            ws = h.setup_workspace(with_model=False)
+            cloud = h.api("POST", f"/api/w/{ws}/providers", json={
+                "kind": "openai", "label": "Cloud", "api_key": "sk-test", "models": ["gpt-4o"]})
+            img = synthetic_png()
+
+            # Default workspace has cloud_vision off: images are blocked before any network call.
+            mdl = build_model(h.engine, ws, cloud["id"], "gpt-4o")
+            before = len(router.requests)
+            with self.assertRaises(Forbidden) as ctx:
+                run(complete(mdl, [ChatMessage("user", "Read receipt", images=[img])]))
+            self.assertEqual(ctx.exception.code, "egress_blocked")
+            self.assertEqual(len(router.requests), before)
+
+            # Enabling cloud_vision allows images to reach the cloud model.
+            h.api("PATCH", f"/api/w/{ws}", json={"cloud_vision": True})
+            mdl_enabled = build_model(h.engine, ws, cloud["id"], "gpt-4o")
+            res = run(complete(mdl_enabled, [ChatMessage("user", "Read receipt", images=[img])]))
+            self.assertEqual(res.text, "Cloud vision ok")
+            self.assertEqual(captured[-1]["messages"][0]["content"][1]["type"], "image_url")
         finally:
             h.close()
 

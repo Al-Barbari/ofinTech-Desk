@@ -170,6 +170,19 @@ def check_model_endpoint(engine: Engine, workspace: dict[str, Any] | str, base_u
                         "network (for example Ollama or vLLM), not a cloud model.", code="egress_blocked")
 
 
+def image_egress_allowed(engine: Engine, workspace: dict[str, Any] | str, base_url: str) -> bool:
+    """Images may always go to a model on the organization's own network; sending them to a cloud model requires the
+    workspace's ``cloud_vision`` setting (off by default)."""
+    if url_internal(base_url or "", allowed_hosts(engine)):
+        return True
+    if workspace_sealed(engine, workspace):
+        return False
+    if isinstance(workspace, str):
+        row = engine.db.one("SELECT cloud_vision FROM workspaces WHERE id = ?", (workspace,))
+        return bool(row and row["cloud_vision"])
+    return bool(isinstance(workspace, dict) and workspace.get("cloud_vision"))
+
+
 class EgressBlocked(httpx.ConnectError):
     pass
 
@@ -310,12 +323,16 @@ def mask_messages(messages: list[Any]) -> list[Any]:
 
 class MaskedModel:
     """Wraps a chat model so that nothing reaches it with a full IBAN or card number, whichever code built the
-    messages."""
+    messages, and images never leave for a non-local model unless the workspace allows cloud vision."""
 
-    def __init__(self, inner: Any) -> None:
+    def __init__(self, inner: Any, *, allow_images: bool = True) -> None:
         self.inner = inner
+        self.allow_images = allow_images
 
     async def stream(self, messages: list[Any], tools: list[Any], **kw: Any) -> Any:
+        if not self.allow_images and any(getattr(m, "images", None) for m in messages):
+            raise Forbidden("Sending document images to cloud models is off for this workspace. Enable cloud vision "
+                            "in Settings -> Data boundaries, or use a local model.", code="egress_blocked")
         async for event in self.inner.stream(mask_messages(messages), tools, **kw):
             yield event
 

@@ -894,6 +894,7 @@ MIGRATIONS: list[str] = [
     );
     CREATE UNIQUE INDEX ix_customer_contacts_party ON customer_contacts(workspace_id, party);
     """,
+    "ALTER TABLE workspaces ADD COLUMN cloud_vision INTEGER NOT NULL DEFAULT 0;",
 ]
 
 

@@ -50,6 +50,7 @@ class WorkspacePatch(BaseModel):
     accounting_framework: str | None = None
     timezone: str | None = None
     egress_policy: str | None = Field(default=None, pattern=r"^(open|sealed)$")
+    cloud_vision: bool | None = None
 
 
 @router.get("/api/meta", auth=True)
@@ -92,8 +93,10 @@ async def patch_workspace(ctx: Ctx) -> dict[str, Any]:
                         code="egress_blocked")
     if "egress_policy" in values:
         ctx.require_fresh()
-    if "egress_policy" in values and ctx.role != "owner":
+    if ("egress_policy" in values or "cloud_vision" in values) and ctx.role != "owner":
         raise Forbidden("Only the workspace owner can change where its data may go.")
+    if "cloud_vision" in values:
+        values["cloud_vision"] = int(bool(values["cloud_vision"]))
     if values:
         ctx.engine.db.update("workspaces", ctx.ws_id, values)
         ctx.audit("workspace.update", ctx.ws_id, values)

@@ -59,22 +59,46 @@ async def _list(ctx: ToolContext, a: dict[str, Any]) -> ToolOutput:
                                 f"{d['pages']} pages, {d['status']})" for d in docs[:200]), [], docs[:200])
 
 
-@registry.tool("read_document", "Read the text of one document (or a page range) when search passages are not enough, "
-               "e.g. to review a whole contract clause or policy section.",
+@registry.tool("read_document", "Read one document (or a page range): returns its text and, for images or "
+               "scanned PDFs, attaches the page images so you can inspect receipts, invoices, and scans directly.",
                schema({"document_id": {"type": "string"}, "page_from": {"type": "integer"},
-                       "page_to": {"type": "integer"}}, ["document_id"]), category="knowledge", available=_has_docs,
-                       offload=True)
+                       "page_to": {"type": "integer"},
+                       "include_images": {"type": "boolean",
+                                          "description": "attach document/page images for visual reading "
+                                                         "(automatic for images and scanned PDFs)"}},
+                      ["document_id"]), category="knowledge", available=_has_docs, offload=True)
 async def _read(ctx: ToolContext, a: dict[str, Any]) -> ToolOutput:
+    from ..knowledge import ocr
+
     doc = ctx.engine.knowledge.get(ctx.ws_id, a["document_id"])
     if doc["status"] == "processing":
         return ToolOutput(f"“{doc['name']}” is still being processed; try again in a moment.")
     if doc["status"] == "failed":
         return ToolOutput(f"“{doc['name']}” could not be read: {doc.get('error') or 'unknown error'}")
     text = ctx.engine.knowledge.text(ctx.ws_id, doc["id"], a.get("page_from"), a.get("page_to"))
-    return ToolOutput(f"Document: {doc['name']}\n\n{text}" if text else "No text in that range.",
-                      [{"type": "sources", "items": [{"n": 1, "document_id": doc["id"], "name": doc["name"],
-                                                      "page": a.get("page_from"), "snippet": text[:280],
-                                                      "source": "documents"}]}])
+    mime = str(doc.get("mime") or "")
+    inc = a.get("include_images")
+    images = []
+    if inc is not False:
+        if mime.startswith("image/"):
+            raw = await ctx.engine.knowledge.read_file(ctx.ws_id, doc["id"])
+            images = [ocr.vision_image(raw)]
+        elif mime == "application/pdf" and (not text.strip() or inc is True):
+            raw = await ctx.engine.knowledge.read_file(ctx.ws_id, doc["id"])
+            images = ocr.pdf_vision_images(raw, page_from=a.get("page_from"), page_to=a.get("page_to"))
+    sources = [{"type": "sources", "items": [{"n": 1, "document_id": doc["id"], "name": doc["name"],
+                                                "page": a.get("page_from") or (1 if images else None),
+                                                "snippet": text[:280] if text else "[image]",
+                                                "source": "documents"}]}]
+    if images and text:
+        body = f"Document: {doc['name']} ({len(images)} image(s) attached for visual reading)\n\n{text}"
+    elif images:
+        body = f"Document: {doc['name']} ({len(images)} image(s) attached for visual reading; no embedded text layer)."
+    elif text:
+        body = f"Document: {doc['name']}\n\n{text}"
+    else:
+        body = "No text in that range."
+    return ToolOutput(body, sources, images=images)
 
 
 @registry.tool("search_workspace", "Search past conversations, saved memory, generated files and datasets of this workspace "

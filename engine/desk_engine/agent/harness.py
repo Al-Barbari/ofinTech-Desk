@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 from ..db import dumps, loads, new_id, now
 from ..metrics import tool_label
 from ..errors import AppError, Conflict, NotFound
-from ..llm.base import ChatMessage, ToolCall, Usage
+from ..llm.base import ChatMessage, ImageInput, ToolCall, Usage
 from ..llm.registry import build_model, resolve_choice
 from ..skills.loader import enabled_index, get_enabled_skill
 from .context import available_groups, choose_tools, compact, select_groups
@@ -229,9 +229,17 @@ ATTACHED_MARK = "\n\n[Attached files]\n"
 def attachment_note(docs: list[dict[str, Any]]) -> str:
     """The lines the model reads about files attached to a message (the app shows them as chips instead)."""
     lines = []
+    has_visual = False
     for d in docs:
+        mime = str(d.get("mime") or "")
+        is_visual = d["status"] == "indexed" and (
+            mime.startswith("image/") or (mime == "application/pdf" and not d.get("chunks"))
+        )
+        if is_visual:
+            has_visual = True
         if d["status"] == "indexed":
-            what = (f"{d['pages']} pages, " if d.get("pages") else "") + "readable"
+            kind = "image, " if mime.startswith("image/") else ("scanned PDF, " if is_visual else "")
+            what = kind + (f"{d['pages']} pages, " if d.get("pages") else "") + "readable"
         elif d["status"] == "processing":
             what = "still being processed"
         else:
@@ -240,6 +248,7 @@ def attachment_note(docs: list[dict[str, Any]]) -> str:
     editable = any(str(d["name"]).lower().endswith((".xlsx", ".docx")) for d in docs)
     return (ATTACHED_MARK + "\n".join(lines) + "\nUse read_document for a whole file, or search_documents with "
             "document_ids to find passages; cite them as usual."
+            + ("\nCall read_document to inspect attached images or scanned PDFs visually." if has_visual else "")
             + ("\nTo fill in or change an attached .xlsx/.docx itself, call open_file_for_editing, then inspect_file "
                "and edit_file." if editable else ""))
 
@@ -421,6 +430,10 @@ class Agent:
         step = int(state.get("step", 0))
         seen: dict[tuple[str, str], int] = {}          # identical read calls in this run segment
         last_output: dict[tuple[str, str], ToolOutput] = {}
+        turn_images: dict[str, list[ImageInput]] = {}
+        vision_allowed = bool(getattr(model, "allow_images", True))
+        vision_blocked_by_policy = not vision_allowed
+        vision_fallback_note: str | None = None
         reused = ignored = 0                           # repeated calls served from an earlier result; calls made
         while step < MAX_STEPS:                        # in a step that offered no tools
             step += 1
@@ -435,8 +448,32 @@ class Agent:
                 note += ANSWER_NOW
             messages = [ChatMessage("system", system), ChatMessage("system", dynamic + note),
                         *([ChatMessage("user", context)] if context else []), *compact(past)]
+            if vision_fallback_note:
+                messages.append(ChatMessage("user", vision_fallback_note))
+            elif turn_images and vision_allowed:
+                flat_imgs = [img for imgs in turn_images.values() for img in imgs][:6]
+                if flat_imgs:
+                    messages.append(ChatMessage(
+                        "user",
+                        "[Document image(s) from read_document above. Inspect every figure, date, tax rate, and "
+                        "line item directly from the image(s).]",
+                        images=flat_imgs,
+                    ))
             msg_id = new_id("m_")
-            result, timing = await self._call_model(model, messages, specs, thread["id"], msg_id, model_name)
+            try:
+                result, timing = await self._call_model(model, messages, specs, thread["id"], msg_id, model_name)
+            except AppError as exc:
+                if exc.code == "vision_unsupported" and turn_images and vision_allowed:
+                    vision_allowed = False
+                    turn_images.clear()
+                    vision_fallback_note = (
+                        "[Note: The selected model does not support image input. Rely on any extracted/OCR text "
+                        "above; if no text layer was extracted, explain that a vision-capable model or Tesseract OCR "
+                        "is needed to read this image/scan.]"
+                    )
+                    step -= 1
+                    continue
+                raise
             usage.add(result.usage)
             engine.record_usage(workspace["id"], provider_id, model_name, result.usage, "chat")
             self._observe_call(messages, past, result)
@@ -550,6 +587,17 @@ class Agent:
                 out = await self._execute(ctx, tool, call)
                 if not tool.needs_approval():
                     last_output[(call.name, dumps(call.arguments))] = out
+                if out.images:
+                    if vision_allowed:
+                        img_key = str(call.arguments.get("document_id") or call.id)
+                        turn_images[img_key] = out.images
+                    elif vision_blocked_by_policy and vision_fallback_note is None:
+                        vision_fallback_note = (
+                            "[Note: Sending document images to cloud models is off by default for this workspace "
+                            "(Settings -> Data boundaries). Rely on any extracted/OCR text above; if no text layer was "
+                            "extracted, explain that cloud vision is disabled for this workspace or use a local model / "
+                            "Tesseract OCR.]"
+                        )
             if pending:
                 state.update(step=step, pending=pending)
                 engine.db.execute("UPDATE agent_runs SET status = 'waiting_approval', state = ?, usage = ?, "

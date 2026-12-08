@@ -2068,5 +2068,12 @@ const d: Record<string, string> = {
   "[{n}] is cited, but no passage has that number.": "Se cita [{n}], pero ningún pasaje tiene ese número.",
   "{figure} is cited to {cited} but is in passage [{found}].": "{figure} se atribuye a {cited}, pero está en el pasaje [{found}].",
   "{figure} is cited to {cited} but is in none of the passages.": "{figure} se atribuye a {cited}, pero no está en ningún pasaje.",
+  "Cloud vision is now on": "La visi?n en la nube est? activada",
+  "Cloud vision is now off": "La visi?n en la nube est? desactivada",
+  "Send document images to cloud models": "Enviar im?genes de documentos a modelos en la nube",
+  "Off by default. Text masking cannot read raw pixels before an image is sent, so IBANs or card numbers printed on a page leave in full if sent to a cloud model. Models on your own network always receive images.": "Desactivado de forma predeterminada. El enmascaramiento de texto no puede leer p?xeles sin procesar antes de enviar una imagen, por lo que los IBAN o n?meros de tarjeta impresos en una p?gina salen completos si se env?an a un modelo en la nube. Los modelos de su propia red siempre reciben im?genes.",
+  "Blocked while data is kept inside the organization.": "Bloqueado mientras los datos se mantienen dentro de la organizaci?n.",
+  "Turn off cloud vision": "Desactivar visi?n en la nube",
+  "Allow cloud vision": "Permitir visi?n en la nube",
 };
 export default d;

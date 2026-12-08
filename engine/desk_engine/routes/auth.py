@@ -60,7 +60,7 @@ def is_instance_admin(ctx: Ctx) -> bool:
 
 def workspaces_for(engine: Any, user_id: str) -> list[dict[str, Any]]:
     return engine.db.all("SELECT w.id, w.name, w.base_currency, w.country, w.fiscal_year_start_month, "
-                         "w.accounting_framework, w.timezone, w.egress_policy, m.role FROM workspaces w JOIN members m ON "
+                         "w.accounting_framework, w.timezone, w.egress_policy, w.cloud_vision, m.role FROM workspaces w JOIN members m ON "
                          "m.workspace_id = w.id WHERE m.user_id = ? ORDER BY w.name", (user_id,))
 
 

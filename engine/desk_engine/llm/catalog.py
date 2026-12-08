@@ -19,7 +19,6 @@ class ProviderKind:
     editable_url: bool = False
     local: bool = False
     auth_header: str = "bearer"  # "bearer" | "api-key" (Azure)
-    supports_vision: bool = True
     docs: str = ""
 
     def to_dict(self) -> dict[str, object]:

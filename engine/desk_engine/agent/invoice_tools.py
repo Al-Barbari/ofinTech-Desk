@@ -82,42 +82,58 @@ def _num(v: Any) -> float | None:
         return None
 
 
-def check_invoice(text: str, fields: dict[str, Any]) -> dict[str, Any]:
-    """The verdict on the figures in ``fields`` against ``text``. Pure: the same text and figures give the same
-    verdict."""
-    found = amounts_in(text)
-    rates = rates_in(text)
-    tax_doc = bool(_TAX_WORDS.search(text or "")) or bool(rates)
+def check_invoice(text: str, fields: dict[str, Any], *, visual: bool = False) -> dict[str, Any]:
+    """The verdict on the figures in ``fields`` against ``text`` (or arithmetic/rate consistency when no text layer is
+    present, which catches errors but never returns ``verified=True``). Pure: the same inputs give the same verdict."""
+    has_text = bool((text or "").strip())
+    visual_only = visual and not has_text
+    found = amounts_in(text) if has_text else []
+    rates = rates_in(text) if has_text else []
+    given_rate = _num(fields.get("tax_rate"))
+    tax_doc = (bool(_TAX_WORDS.search(text or "")) if has_text else False) or bool(rates)
     net, tax, total = _num(fields.get("net")), _num(fields.get("tax")), _num(fields.get("total"))
     lines = [x for x in (_num(v) for v in fields.get("lines") or []) if x is not None]
     problems: list[str] = []
     suggestions: list[str] = []
 
-    for name, v in (("net", net), ("tax", tax), ("total", total)):
-        if v is not None and abs(v) >= CENT and not _has(found, v):
-            problems.append(f"{name} {_fmt(v)} is not in the document's text.")
+    if has_text:
+        for name, v in (("net", net), ("tax", tax), ("total", total)):
+            if v is not None and abs(v) >= CENT and not _has(found, v):
+                problems.append(f"{name} {_fmt(v)} is not in the document's text.")
     if net is not None and tax is not None and total is not None and abs(net + tax - total) >= CENT + 0.005:
         problems.append(f"net {_fmt(net)} + tax {_fmt(tax)} = {_fmt(net + tax)}, not the total {_fmt(total)}.")
 
+    if given_rate is not None and 0 < given_rate <= 30 and rates:
+        if not any(abs(r - given_rate) < 0.01 for r in rates):
+            problems.append(f"tax_rate {given_rate:g}% is not in the document's text (it prints "
+                            f"{', '.join(f'{r:g}%' for r in rates)}).")
+
     tried = rates or ([15.0] if tax_doc else [])
-    zero_rated = bool(_ZERO_RATED.search(normalise(text)))
+    zero_rated = bool(_ZERO_RATED.search(normalise(text))) if has_text else (given_rate == 0)
     if tax_doc and (tax is None or abs(tax) < CENT) and not (zero_rated and tax is not None):
         said = f"prints {', '.join(f'{r:g}%' for r in rates)}" if rates else "speaks of VAT"
         problems.append(f"The document {said}, but the tax given is {'none' if tax is None else '0.00'}.")
         base = net if net is not None else total
-        for r in tried:
-            if base is None:
-                break
-            t = round(base * r / 100, 2)
-            if _has(found, t):
-                suggestions.append(f"tax {_fmt(t)} ({r:g}% of {_fmt(base)}) is in the text.")
-            if _has(found, round(base + t, 2)):
-                suggestions.append(f"total {_fmt(base + t)} ({_fmt(base)} plus {r:g}%) is in the text.")
+        if has_text:
+            for r in tried:
+                if base is None:
+                    break
+                t = round(base * r / 100, 2)
+                if _has(found, t):
+                    suggestions.append(f"tax {_fmt(t)} ({r:g}% of {_fmt(base)}) is in the text.")
+                if _has(found, round(base + t, 2)):
+                    suggestions.append(f"total {_fmt(base + t)} ({_fmt(base)} plus {r:g}%) is in the text.")
+    elif given_rate is not None and 0 < given_rate <= 30 and (tax is None or abs(tax) < CENT):
+        problems.append(f"tax_rate is {given_rate:g}%, but the tax given is {'none' if tax is None else '0.00'}.")
     elif tax is not None and net is not None and abs(tax) >= CENT and rates:
         if not any(abs(net * r / 100 - tax) <= 0.02 for r in rates):
             problems.append(f"tax {_fmt(tax)} is {tax / net * 100:.2f}% of net {_fmt(net)}; the document prints "
                             f"{', '.join(f'{r:g}%' for r in rates)}.")
-    if total is not None and tax is not None and abs(tax) < CENT and not zero_rated:
+    elif tax is not None and net is not None and abs(tax) >= CENT and given_rate is not None and 0 < given_rate <= 30:
+        if abs(net * given_rate / 100 - tax) > 0.02:
+            problems.append(f"tax {_fmt(tax)} is {tax / net * 100:.2f}% of net {_fmt(net)}, not {given_rate:g}%.")
+
+    if has_text and total is not None and tax is not None and abs(tax) < CENT and not zero_rated:
         for r in tried:
             bigger = round(total * (1 + r / 100), 2)
             if _has(found, bigger):
@@ -130,13 +146,13 @@ def check_invoice(text: str, fields: dict[str, Any]) -> dict[str, Any]:
         if not ((net is not None and abs(s - net) < CENT + 0.005) or (total is not None and abs(s - total) < CENT + 0.005)):
             problems.append(f"The {len(lines)} lines add up to {_fmt(s)}, which is neither the net nor the total.")
 
-    in_text = dates_in(text)
+    in_text = dates_in(text) if has_text else []
     date = (fields.get("invoice_date") or "").strip()
     if date:
         got = dates_in(date)
         if not got:
             problems.append(f"The date “{date}” is not a date this check can read; write it YYYY-MM-DD.")
-        elif got[0] not in in_text:
+        elif has_text and got[0] not in in_text:
             problems.append(f"The date {got[0]} is not in the document's text"
                             + (f" (it holds {', '.join(in_text)})." if in_text else "."))
     elif in_text:
@@ -145,17 +161,19 @@ def check_invoice(text: str, fields: dict[str, Any]) -> dict[str, Any]:
     missing = [n for n, v in (("net", net), ("tax", tax), ("total", total)) if v is None]
     if missing:
         problems.append(f"Not given: {', '.join(missing)}.")
-    return {"verified": not problems, "problems": problems, "suggestions": suggestions,
-            "amounts_in_text": len(found), "rates_in_text": rates}
+    return {"verified": bool(has_text and not problems), "problems": problems, "suggestions": suggestions,
+            "amounts_in_text": len(found), "rates_in_text": rates, "visual_only": visual_only}
 
 
 @registry.tool("check_invoice",
-               "Check the figures read off an invoice against the document's own text, in code: amounts present, "
-               "net + tax = total, VAT where the document speaks of VAT, the rate, line sums and the date. Call it for "
-               "every invoice you extract and report its verdict exactly as it returns it; never write your own ✓.",
+               "Check the figures read off an invoice against the document's own text and arithmetic, in code: "
+               "amounts present, net + tax = total, VAT where the document speaks of VAT, the rate, line sums and "
+               "the date. Call it for every invoice you extract and report its verdict exactly as it returns it; "
+               "never write your own ✓.",
                schema({"document_id": {"type": "string", "description": "the document the invoice was read from"},
                        "net": {"type": "number", "description": "amount before tax"},
                        "tax": {"type": "number", "description": "VAT or sales tax; 0 only if the invoice says so"},
+                       "tax_rate": {"type": "number", "description": "tax or VAT rate percentage if printed, e.g. 15"},
                        "total": {"type": "number", "description": "amount including tax"},
                        "invoice_date": {"type": "string", "description": "YYYY-MM-DD"},
                        "lines": {"type": "array", "items": {"type": "number"},
@@ -166,9 +184,14 @@ async def _check(ctx: ToolContext, a: dict[str, Any]) -> ToolOutput:
     if doc["status"] != "indexed":
         return ToolOutput(f"“{doc['name']}” has not been read yet ({doc['status']}); the invoice cannot be checked.")
     text = ctx.engine.knowledge.text(ctx.ws_id, doc["id"], max_chars=200_000)
-    verdict = check_invoice(text, a)
-    head = "VERIFIED: the figures agree with each other and with the document's text." if verdict["verified"] else (
-        "NOT VERIFIED. Show the figures as unconfirmed, say why below, and do not mark the invoice as checked.")
+    visual = not bool(text.strip())
+    verdict = check_invoice(text, a, visual=visual)
+    if verdict["verified"]:
+        head = "VERIFIED: the figures agree with each other and with the document's text."
+    elif verdict["visual_only"]:
+        head = "NOT VERIFIED: read from the image, not checked against the document. Show the figures as unconfirmed and do not mark the invoice as checked."
+    else:
+        head = "NOT VERIFIED. Show the figures as unconfirmed, say why below, and do not mark the invoice as checked."
     body = [f"Invoice check on “{doc['name']}”: {head}"]
     body += [f"- {p}" for p in verdict["problems"]]
     if verdict["suggestions"]:

@@ -105,16 +105,17 @@ _UNKNOWN_FIELD = ("stream_options", "include_usage", "extra inputs", "extra_forb
 
 # Models/endpoints that refused image blocks with 400/422: remembered so later calls fail immediately without a round-trip.
 _REFUSES_VISION: set[tuple[str, str]] = set()
-_VISION_UNSUPPORTED = ("image_url", "image input", "images are not supported", "does not support image",
-                       "does not support vision", "not a multimodal", "vision is not enabled",
-                       "unsupported content type", "expected a string")
+_VISION_UNSUPPORTED = ("image_url", "image input", "images are not supported", "image is not supported",
+                       "does not support image", "does not support vision", "not a multimodal",
+                       "vision is not enabled", "unsupported content type", "unknown variant `image",
+                       "unrecognized content type")
 
 
 def _is_vision_refusal(status: int, body: str) -> bool:
+    if status not in (400, 422):
+        return False
     low = body.lower()
-    if any(phrase in low for phrase in _VISION_UNSUPPORTED):
-        return True
-    return status in (400, 422) and "image" in low and any(w in low for w in ("unsupported", "not support", "invalid", "cannot"))
+    return any(phrase in low for phrase in _VISION_UNSUPPORTED)
 
 
 class OpenAICompatible:
@@ -202,6 +203,10 @@ class OpenAICompatible:
                             _REFUSES_VISION.add((self.base_url, self.model))
                             raise UpstreamError(f"{self.label} ({self.model}) does not accept image input: {text[:240]}",
                                                 code="vision_unsupported", details={"status": resp.status_code})
+                        # A server that does not know stream_options answers with a 400 or 422. When the body reads
+                        # like that (it names the field, or speaks of an unknown or extra one, or is a 422), the
+                        # request is tried once more without it, and a server that then answers is remembered.
+                        # Any other 400 is a permanent error, and a permanent error is not retried.
                         if self.stream_usage and (resp.status_code == 422 or any(w in text.lower() for w in _UNKNOWN_FIELD)):
                             self.stream_usage = False
                             try:
