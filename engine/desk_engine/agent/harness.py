@@ -431,7 +431,8 @@ class Agent:
         seen: dict[tuple[str, str], int] = {}          # identical read calls in this run segment
         last_output: dict[tuple[str, str], ToolOutput] = {}
         turn_images: dict[str, list[ImageInput]] = {}
-        vision_allowed = True
+        vision_allowed = bool(getattr(model, "allow_images", True))
+        vision_blocked_by_policy = not vision_allowed
         vision_fallback_note: str | None = None
         reused = ignored = 0                           # repeated calls served from an earlier result; calls made
         while step < MAX_STEPS:                        # in a step that offered no tools
@@ -586,9 +587,17 @@ class Agent:
                 out = await self._execute(ctx, tool, call)
                 if not tool.needs_approval():
                     last_output[(call.name, dumps(call.arguments))] = out
-                if out.images and vision_allowed:
-                    img_key = str(call.arguments.get("document_id") or call.id)
-                    turn_images[img_key] = out.images
+                if out.images:
+                    if vision_allowed:
+                        img_key = str(call.arguments.get("document_id") or call.id)
+                        turn_images[img_key] = out.images
+                    elif vision_blocked_by_policy and vision_fallback_note is None:
+                        vision_fallback_note = (
+                            "[Note: Sending document images to cloud models is off by default for this workspace "
+                            "(Settings ? Data boundaries). Rely on any extracted/OCR text above; if no text layer was "
+                            "extracted, explain that cloud vision is disabled for this workspace or use a local model / "
+                            "Tesseract OCR.]"
+                        )
             if pending:
                 state.update(step=step, pending=pending)
                 engine.db.execute("UPDATE agent_runs SET status = 'waiting_approval', state = ?, usage = ?, "

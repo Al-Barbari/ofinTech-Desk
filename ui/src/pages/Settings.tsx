@@ -69,8 +69,11 @@ function DataBoundary(): ReactNode {
   const { busy, run } = useAction();
   const serverSealed = !!session.features.sealed;
   const sealed = serverSealed || ws.egress_policy === "sealed";
+  const cloudVision = !sealed && !!ws.cloud_vision;
   const set = (policy: "open" | "sealed") => run(() => patch(wsPath(ws, ""), { egress_policy: policy }),
     policy === "sealed" ? tr("Data now stays inside the organization") : tr("Outside services are allowed again")).then(reloadSession);
+  const setVision = (enabled: boolean) => run(() => patch(wsPath(ws, ""), { cloud_vision: enabled }),
+    enabled ? tr("Cloud vision is now on") : tr("Cloud vision is now off")).then(reloadSession);
   return (
     <div style={{ borderTop: "1px solid var(--rule)", paddingTop: 16, marginTop: 16 }} className="stack">
       <h3>{tr("Keep data inside the organization")}</h3>
@@ -82,6 +85,18 @@ function DataBoundary(): ReactNode {
           ? <button className="btn" disabled={busy} onClick={() => set("open")}>{tr("Allow outside services")}</button>
           : <button className="btn primary" disabled={busy} onClick={() => set("sealed")}>{tr("Keep data inside")}</button>)}
         {!serverSealed && ws.role !== "owner" && <span className="small muted">{tr("Only the workspace owner can change this.")}</span>}
+      </div>
+      <div style={{ borderTop: "1px solid var(--rule)", paddingTop: 12, marginTop: 8 }} className="stack">
+        <h4>{tr("Send document images to cloud models")}</h4>
+        <p className="small muted">{tr("Off by default. Text masking cannot read raw pixels before an image is sent, so IBANs or card numbers printed on a page leave in full if sent to a cloud model. Models on your own network always receive images.")}</p>
+        <div className="row">
+          <span className={"tag " + (cloudVision ? "green" : "")}>{cloudVision ? tr("On") : tr("Off")}</span>
+          {sealed && <span className="small muted">{tr("Blocked while data is kept inside the organization.")}</span>}
+          {!sealed && ws.role === "owner" && (cloudVision
+            ? <button className="btn" disabled={busy} onClick={() => setVision(false)}>{tr("Turn off cloud vision")}</button>
+            : <button className="btn" disabled={busy} onClick={() => setVision(true)}>{tr("Allow cloud vision")}</button>)}
+          {!sealed && ws.role !== "owner" && <span className="small muted">{tr("Only the workspace owner can change this.")}</span>}
+        </div>
       </div>
     </div>
   );

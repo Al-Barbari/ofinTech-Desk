@@ -46,8 +46,10 @@ def resolve_choice(engine: Engine, workspace: dict[str, Any], provider_id: str |
 
 
 def build_model(engine: Engine, ws_id: str, provider_id: str, model: str) -> ChatModel:
-    from ..egress import MaskedModel
-    return MaskedModel(_build_model(engine, ws_id, provider_id, model))   # type: ignore[return-value]
+    from ..egress import MaskedModel, image_egress_allowed
+    row = provider_row(engine, ws_id, provider_id)
+    allow_images = image_egress_allowed(engine, ws_id, row["base_url"])
+    return MaskedModel(_build_model(engine, ws_id, provider_id, model), allow_images=allow_images)   # type: ignore[return-value]
 
 
 def _build_model(engine: Engine, ws_id: str, provider_id: str, model: str) -> ChatModel:

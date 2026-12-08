@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
  *  them in its own module (`declare module "<path>/lib/app" { interface Workspace { … } }`) without changing this. */
 export interface Workspace {
   id: string; name: string; role: "viewer" | "editor" | "admin" | "owner"; base_currency: string; country: string;
-  fiscal_year_start_month: number; accounting_framework: string; timezone: string; egress_policy?: "open" | "sealed";
+  fiscal_year_start_month: number; accounting_framework: string; timezone: string; egress_policy?: "open" | "sealed"; cloud_vision?: number | boolean;
 }
 
 export type Session = {

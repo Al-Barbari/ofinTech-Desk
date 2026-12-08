@@ -7,6 +7,14 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Added
 
+- **Invoice images and scanned PDFs can be read visually, with cloud vision off by default.** Images (PNG, JPEG,
+  TIFF) and scanned PDFs without an embedded text layer index cleanly without Tesseract, attach normalized page
+  images (up to 2048 px and four pages) in `read_document`, and fall back to text when a model refuses image
+  input. Because regex masking cannot inspect raw pixels before sending, sending images to non-local (cloud)
+  models requires an explicit per-workspace opt-in (`cloud_vision`, off by default), while local models in sealed
+  workspaces remain enabled. On visual-only documents with no text layer, `check_invoice` validates arithmetic,
+  rates and dates and returns `NOT VERIFIED: read from the image, not checked against the document` (#110, #115).
+
 - **A statement is read from a workbook's second tab.** `fixtures/statements/gb/multi-sheet-summary/` is the first
   corpus fixture whose statement is one sheet among several: an invented account summary on the first tab, the
   transactions on the second under a letterhead, eight rows of money-in / money-out with a running balance. The

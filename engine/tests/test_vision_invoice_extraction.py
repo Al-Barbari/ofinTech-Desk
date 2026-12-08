@@ -1,6 +1,6 @@
 """End-to-end vision invoice extraction: indexing image/scanned PDF attachments without OCR,
-attaching normalized images in ``read_document``, sending them through the agent loop, verifying
-figures with ``check_invoice``, and falling back when a model refuses vision."""
+attaching normalized images in ``read_document``, enforcing the ``cloud_vision`` workspace boundary,
+checking visual-only figures with ``check_invoice``, and falling back when a model refuses vision."""
 
 from __future__ import annotations
 
@@ -154,26 +154,82 @@ class VisionInvoiceExtraction(unittest.TestCase):
             self.assertEqual(len(out_pdf.images), 1)
             self.assertIn("visual reading", out_pdf.text)
 
-    def test_visual_check_invoice_rules(self) -> None:
-        bad = check_invoice("", {"net": 399.99, "tax": 0, "tax_rate": 15, "total": 399.99}, visual=True)
-        self.assertFalse(bad["verified"])
-        self.assertIn("The document prints 15%, but the tax given is 0.00.", bad["problems"])
+    def test_visual_check_invoice_never_verified_and_rate_not_added_to_text(self) -> None:
+        # The 5 Dec reading (net 399.99, tax 0, total 399.99) on a visual-only document must never be VERIFIED.
+        dec5 = check_invoice("", {"net": 399.99, "tax": 0, "total": 399.99, "invoice_date": "2026-11-29"}, visual=True)
+        self.assertFalse(dec5["verified"])
+        self.assertTrue(dec5["visual_only"])
+        self.assertEqual(dec5["rates_in_text"], [])
 
-        good = check_invoice(
+        # Even consistent arithmetic on a visual-only document returns verified=False (cannot confirm without text).
+        consistent = check_invoice(
             "",
             {"net": 399.99, "tax": 60.00, "tax_rate": 15, "total": 459.99,
              "invoice_date": "2026-11-29", "lines": [399.99]},
             visual=True,
         )
-        self.assertTrue(good["verified"])
-        self.assertEqual(good["problems"], [])
+        self.assertFalse(consistent["verified"])
+        self.assertTrue(consistent["visual_only"])
+        self.assertEqual(consistent["problems"], [])
+        # Model-given tax_rate is never added to rates_in_text.
+        self.assertEqual(consistent["rates_in_text"], [])
 
-    def test_end_to_end_agent_reads_attached_image_and_verifies_invoice(self) -> None:
+        # When text prints 15% and the model passes tax_rate 5, rates_in_text keeps only [15.0] and flags the mismatch.
+        mismatch = check_invoice(
+            "Tax invoice VAT 15% Subtotal 200.00 VAT 30.00 Total 230.00",
+            {"net": 200.00, "tax": 30.00, "tax_rate": 5, "total": 230.00},
+        )
+        self.assertFalse(mismatch["verified"])
+        self.assertEqual(mismatch["rates_in_text"], [15.0])
+        self.assertTrue(any("tax_rate 5%" in p for p in mismatch["problems"]))
+
+        # Arithmetic problems are still caught and listed on visual-only documents.
+        bad_math = check_invoice("", {"net": 100.00, "tax": 15.00, "total": 120.00}, visual=True)
+        self.assertFalse(bad_math["verified"])
+        self.assertIn("net 100.00 + tax 15.00 = 115.00, not the total 120.00.", bad_math["problems"])
+
+    def test_cloud_vision_off_by_default_sends_no_image_to_non_local_model(self) -> None:
         with patch.dict(os.environ, {"DESK_OCR": "off"}):
             ocr.tesseract.cache_clear()
             router = Router()
             seen_payloads: list[dict[str, Any]] = []
             doc_id_holder: dict[str, str] = {}
+
+            def chat_handler(req: httpx.Request) -> httpx.Response:
+                body = json.loads(req.content)
+                seen_payloads.append(body)
+                if len(seen_payloads) == 1:
+                    return sse_tool_call("call_1", "read_document", {"document_id": doc_id_holder["id"]})
+                # Second call must receive plain string content with NO image_url blocks.
+                for msg in body["messages"]:
+                    self.assertNotIsInstance(msg["content"], list)
+                return sse_text("Cloud vision is disabled for this workspace; enable it or use a local model.")
+
+            h = Harness(router=router)
+            router.add("POST", f"{FakeLLM.BASE}/chat/completions", chat_handler)
+            self.addCleanup(h.close)
+            ws = h.setup_workspace()
+
+            up = h.api("POST", f"/api/w/{ws}/documents", files=[("files", ("receipt.png", make_invoice_png()))])
+            h.settle()
+            doc_id_holder["id"] = up["added"][0]["id"]
+
+            thread = h.api("POST", f"/api/w/{ws}/threads", json={"title": "Default Cloud Vision Off"})
+            h.api("POST", f"/api/w/{ws}/threads/{thread['id']}/messages", json={
+                "text": "Read this receipt.",
+                "attachments": [doc_id_holder["id"]],
+            })
+            data = h.wait_run(thread["id"])
+            final = [m for m in data["messages"] if m["role"] == "assistant" and m["content"]][-1]
+            self.assertIn("Cloud vision is disabled", final["content"])
+
+    def test_end_to_end_agent_reads_attached_image_when_cloud_vision_enabled(self) -> None:
+        with patch.dict(os.environ, {"DESK_OCR": "off"}):
+            ocr.tesseract.cache_clear()
+            router = Router()
+            seen_payloads: list[dict[str, Any]] = []
+            doc_id_holder: dict[str, str] = {}
+            tool_outputs: list[str] = []
 
             def chat_handler(req: httpx.Request) -> httpx.Response:
                 body = json.loads(req.content)
@@ -193,15 +249,19 @@ class VisionInvoiceExtraction(unittest.TestCase):
                         "total": 459.99,
                         "invoice_date": "2026-11-29",
                     })
+                for m in body["messages"]:
+                    if m["role"] == "tool":
+                        tool_outputs.append(m["content"])
                 return sse_text(
-                    "Extracted INV-9901 (2026-11-29): Net 399.99, VAT (15%) 60.00, Total 459.99. "
-                    "Invoice check: VERIFIED."
+                    "Extracted INV-9901 (2026-11-29): Net 399.99, VAT (15%) 60.00, Total 459.99 "
+                    "(NOT VERIFIED: read from the image, not checked against the document)."
                 )
 
             h = Harness(router=router)
             router.add("POST", f"{FakeLLM.BASE}/chat/completions", chat_handler)
             self.addCleanup(h.close)
             ws = h.setup_workspace()
+            h.api("PATCH", f"/api/w/{ws}", json={"cloud_vision": True})
 
             up = h.api("POST", f"/api/w/{ws}/documents", files=[("files", ("receipt.png", make_invoice_png()))])
             h.settle()
@@ -216,8 +276,8 @@ class VisionInvoiceExtraction(unittest.TestCase):
             data = h.wait_run(thread["id"])
             msgs = data["messages"]
             final = [m for m in msgs if m["role"] == "assistant" and m["content"]][-1]
+            self.assertIn("NOT VERIFIED: read from the image, not checked against the document", chr(10).join(tool_outputs))
             self.assertIn("459.99", final["content"])
-            self.assertEqual(final["payload"]["unverified_figures"], [])
 
     def test_vision_unsupported_falls_back_cleanly(self) -> None:
         with patch.dict(os.environ, {"DESK_OCR": "off"}):
@@ -243,6 +303,7 @@ class VisionInvoiceExtraction(unittest.TestCase):
             router.add("POST", f"{FakeLLM.BASE}/chat/completions", chat_handler)
             self.addCleanup(h.close)
             ws = h.setup_workspace()
+            h.api("PATCH", f"/api/w/{ws}", json={"cloud_vision": True})
 
             up = h.api("POST", f"/api/w/{ws}/documents", files=[("files", ("receipt.png", make_invoice_png()))])
             h.settle()
