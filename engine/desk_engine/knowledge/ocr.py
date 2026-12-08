@@ -142,7 +142,7 @@ def pdf_vision_images(data: bytes, *, page_from: int | None = None, page_to: int
         page = reader.pages[idx]
         try:
             page_imgs = list(page.images)
-        except Exception:
+        except Exception:  # noqa: S112 -- skip damaged embedded image on one page
             continue
         for img in page_imgs[:2]:
             if len(out) >= max_pages:
