@@ -472,6 +472,15 @@ class Agent:
                 payload.update(report(result.text, read, [m.content for m in past if m.role == "user"],
                                       [m["content"] for m in memories], calcs=calcs,
                                       calcs_since=sum(1 for i in calc_at if i < this_turn)))
+                # citations: [n] refers to the passages of this turn's searches, or of the latest earlier one
+                from .citations import check as check_citations, passages
+                searches = [i for i, m in enumerate(past) if m.role == "tool" and m.tool_call_id in asked
+                            and asked[m.tool_call_id].name == "search_documents"]
+                recent = [i for i in searches if i > this_turn] or searches[-1:]
+                not_in_passage = {p["figure"] for p in payload["figure_provenance"] if p["source"] in ("derived", "user")}
+                cites = check_citations(result.text, passages([past[i].content for i in recent]), exempt=not_in_passage)
+                if cites:
+                    payload["citation_issues"] = cites
                 self._observe_figures(payload)
                 if memories:
                     payload["memories"] = [{"id": m["id"], "content": m["content"], "scope": m["scope"]} for m in memories]

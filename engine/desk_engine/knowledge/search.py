@@ -114,8 +114,9 @@ async def answer(engine: Engine, workspace: dict[str, Any], user_id: str, query:
             numbered.append({**r, "kind": kind, "n": len(numbered) + 1})
     if not numbered:
         return {"text": "Nothing in this workspace matches the question.", "sources": []}
-    ctx = "\n\n".join(f"[{r['n']}] {r['title']}" + (f", page {r['page']}" if r.get("page") else "") + f"\n{r['snippet'][:700]}"
-                      for r in numbered)
+    shown = {r["n"]: f"{r['title']}" + (f", page {r['page']}" if r.get("page") else "") + f"\n{r['snippet'][:700]}"
+             for r in numbered}
+    ctx = "\n\n".join(f"[{n}] {text}" for n, text in shown.items())
     pid, model_name = resolve_choice(engine, workspace, workspace.get("utility_provider_id"), workspace.get("utility_model"))
     llm = build_model(engine, workspace["id"], pid, model_name)
     result = None
@@ -127,6 +128,9 @@ async def answer(engine: Engine, workspace: dict[str, Any], user_id: str, query:
         engine.record_usage(workspace["id"], pid, model_name, result.usage, "search")
     result = require_complete(result, "answer")
     cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", result.text) if 0 < int(n) <= len(numbered)})
+    from ..agent.citations import check
+    issues = check(result.text, {n: [text] for n, text in shown.items()})
     return {"text": result.text.strip(), "model": model_name,
             "sources": [{k: r.get(k) for k in ("n", "kind", "title", "page", "link", "snippet")} for r in numbered
-                        if r["n"] in cited]}
+                        if r["n"] in cited],
+            **({"citation_issues": issues} if issues else {})}

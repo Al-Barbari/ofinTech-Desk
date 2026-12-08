@@ -2065,5 +2065,8 @@ const d: Record<string, string> = {
   "Profit is not shown because the ledger has no income or cost lines in the year.": "Le résultat n’est pas affiché car le grand livre n’a aucune ligne de produit ou de coût sur l’année.",
   "Some cards are not shown because the ledger has no revenue in the year.": "Certaines cartes ne sont pas affichées car le grand livre n’a aucun chiffre d’affaires sur l’année.",
   "Over the last {n} months the business took in more cash than it spent": "Sur les {n} derniers mois, l’entreprise a encaissé plus qu’elle n’a dépensé",
+  "[{n}] is cited, but no passage has that number.": "[{n}] est cité, mais aucun passage ne porte ce numéro.",
+  "{figure} is cited to {cited} but is in passage [{found}].": "{figure} est attribué à {cited} mais figure dans le passage [{found}].",
+  "{figure} is cited to {cited} but is in none of the passages.": "{figure} est attribué à {cited} mais ne figure dans aucun passage.",
 };
 export default d;

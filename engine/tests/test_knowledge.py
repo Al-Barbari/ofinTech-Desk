@@ -208,9 +208,27 @@ class KnowledgeApi(unittest.TestCase):
         self.assertEqual(src["type"], "sources")
         self.assertEqual(src["items"][0]["page"], 2)
         self.assertEqual(data["messages"][-1]["payload"]["unverified_figures"], [])
+        self.assertNotIn("citation_issues", data["messages"][-1]["payload"])
         system = h.llm.calls[0]["messages"][0]["content"]
         self.assertIn("Knowledge base: 1 indexed documents", system)
         self.assertIn("search_documents", [x["function"]["name"] for x in h.llm.calls[0]["tools"]])
+
+    def test_a_figure_cited_to_the_wrong_passage_is_flagged(self) -> None:
+        h, ws = self.h, self.ws
+        self.upload({"msa.pdf": CONTRACT})
+        h.llm.script = [[("search_documents", {"query": "Northwind invoices payable agreement months"})], "PLACEHOLDER"]
+        t = h.api("POST", f"/api/w/{ws}/threads", json={})
+        h.api("POST", f"/api/w/{ws}/threads/{t['id']}/messages", json={"text": "Payment terms and length?"})
+        data = h.wait_run(t["id"])
+        tool = [m for m in data["messages"] if m["role"] == "tool"][0]["content"]
+        n = {int(m.group(1)): m.group(2) for m in re.finditer(r"(?m)^\[(\d+)\] msa\.pdf, page (\d)", tool)}
+        pay, term = (next(k for k, p in n.items() if p == page) for page in ("2", "3"))
+        h.llm.script = [f"Invoices are payable within 45 days [{pay}], and the agreement runs 36 months [{pay}]. "
+                        f"See also [9]."]
+        h.api("POST", f"/api/w/{ws}/threads/{t['id']}/messages", json={"text": "Summarise."})
+        issues = h.wait_run(t["id"])["messages"][-1]["payload"]["citation_issues"]
+        self.assertEqual(issues, [{"problem": "not_in_passage", "figure": "36 months", "cited": [pay], "found_in": term},
+                                  {"problem": "no_such_passage", "citation": 9}])
 
     def test_scanned_pdf_fails_clearly(self) -> None:
         self.upload({"scan.pdf": make_pdf(["", ""])})

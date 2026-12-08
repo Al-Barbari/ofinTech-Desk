@@ -6,7 +6,7 @@ import { Markdown } from "../lib/markdown";
 import { Blocks } from "../components/blocks";
 import { Approval } from "../components/approval";
 import { Comments } from "../components/comments";
-import { Confirm, Field, Icon, Modal, go, query, useAction, useLoad, useToast } from "../components/ui";
+import { CitationIssues, Confirm, Field, Icon, Modal, go, query, useAction, useLoad, useToast } from "../components/ui";
 import { tr } from "../lib/i18n";
 
 type Message = { id: string; role: string; content: string; payload: any; author_name?: string; created_at: number };
@@ -330,6 +330,7 @@ function MessageView({ m }: { m: Message }): ReactNode {
       {unsourced.length > 0 && (
         <div className="figcheck" dir="auto">{tr("A calculation in this answer used figures that were read nowhere:")}{" "}{unsourced.join(", ")}{tr(". Its result is not treated as checked.")}</div>
       )}
+      <CitationIssues issues={m.payload?.citation_issues} />
       {fromUser.length > 0 && (
         <div className="figcheck" dir="auto">{tr("From your messages, not checked against the books:")}{" "}{fromUser.join(", ")}</div>
       )}

@@ -202,6 +202,17 @@ export function ErrorBox({ error }: { error: string | null }): ReactNode {
   return error ? <div className="notice error" role="alert">{error}</div> : null;
 }
 
+/** Citations an answer's passages do not bear out (the engine's citation check). */
+export function CitationIssues({ issues }: { issues?: any[] }): ReactNode {
+  const cited = (c: any): string => c.cited.map((n: number) => `[${n}]`).join("");
+  return (issues || []).map((c, i) => (
+    <div key={i} className="figcheck" dir="auto">{
+      c.problem === "no_such_passage" ? tr("[{n}] is cited, but no passage has that number.", { n: c.citation })
+        : c.found_in ? tr("{figure} is cited to {cited} but is in passage [{found}].", { figure: c.figure, cited: cited(c), found: c.found_in })
+          : tr("{figure} is cited to {cited} but is in none of the passages.", { figure: c.figure, cited: cited(c) })
+    }</div>));
+}
+
 export function PageHead({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }): ReactNode {
   return <div className="page-head"><div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{actions && <div className="row">{actions}</div>}</div>;
 }
