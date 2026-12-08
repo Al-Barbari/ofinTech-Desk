@@ -55,7 +55,7 @@ def mime_for(filename: str) -> str:
     ext = extension(filename)
     if ext not in MIME:
         raise Invalid("Supported documents: PDF, Word (.docx), Excel (.xlsx), CSV, text, Markdown, HTML, e-mail "
-                      "(.eml), JSON, and images (PNG, JPEG, TIFF; read with OCR). Save older formats "
+                      "(.eml), JSON, and images (PNG, JPEG, TIFF). Save older formats "
                       "(.doc, .xls) in the newer format first.",
                       code="unsupported_document")
     return MIME[ext]
@@ -82,16 +82,15 @@ def extract(data: bytes, filename: str) -> list[Section]:
     if ext in IMAGES:
         from . import ocr
 
-        if not ocr.available():
-            raise Invalid("Images have no text layer and OCR is not installed here. Install Tesseract to read them.",
-                          code="needs_ocr")
-        try:
-            text = ocr.image_text(data)
-        except Exception as exc:
-            raise Invalid("This image could not be read.", code="unreadable_document") from exc
-        if not text.strip():
-            raise Invalid("No text was found in this image.", code="empty_document")
-        return [Section(_clean(text), page=1, heading="OCR")]
+        ocr.vision_image(data)  # validates raster format and pixel ceiling before indexing
+        if ocr.available():
+            try:
+                text = ocr.image_text(data)
+            except Exception as exc:
+                raise Invalid("This image could not be read.", code="unreadable_document") from exc
+            if text.strip():
+                return [Section(_clean(text), page=1, heading="OCR")]
+        return [Section("", page=1, heading="Image")]
     if ext == ".pdf":
         sections = _pdf(data)
     elif ext == ".docx":
@@ -114,7 +113,7 @@ def extract(data: bytes, filename: str) -> list[Section]:
     else:
         sections = _markdown(_decode(data))
     out = [Section(_clean(s.text), s.page, s.heading) for s in sections]
-    out = [s for s in out if s.text]
+    out = [s for s in out if s.text or s.heading == "Image"]
     total = sum(len(s.text) for s in out)
     if total > MAX_CHARS:
         raise Invalid("The document has more than 5 million characters of text. Split it into smaller files.",
@@ -148,22 +147,26 @@ def _pdf(data: bytes) -> list[Section]:
     if sections and not any(s.text.strip() for s in sections):
         from . import ocr
 
+        page_imgs = ocr.pdf_page_images(data)
+        if ocr.available():
+            import time
+
+            ocr_sections = []
+            deadline = time.monotonic() + OCR_BUDGET_SECONDS
+            for i, images in enumerate(page_imgs, start=1):
+                if time.monotonic() > deadline:
+                    ocr_sections.append(Section("", page=i, heading="OCR"))
+                    continue
+                text = "\n".join(ocr.image_text(img) for img in images[:4])
+                ocr_sections.append(Section(text, page=i, heading="OCR"))
+            if any(s.text.strip() for s in ocr_sections):
+                return ocr_sections
+        if any(imgs for imgs in page_imgs):
+            return [Section("", page=i, heading="Image") for i in range(1, len(sections) + 1)]
         if not ocr.available():
             raise Invalid("This PDF has no text layer (it is probably a scan) and OCR is not installed here. Install "
                           "Tesseract, or upload a searchable PDF.", code="needs_ocr")
-        import time
-
-        ocr_sections = []
-        deadline = time.monotonic() + OCR_BUDGET_SECONDS
-        for i, images in enumerate(ocr.pdf_page_images(data), start=1):
-            if time.monotonic() > deadline:
-                ocr_sections.append(Section("", page=i, heading="OCR"))   # the rest is skipped; the file is still indexed
-                continue
-            text = "\n".join(ocr.image_text(img) for img in images[:4])
-            ocr_sections.append(Section(text, page=i, heading="OCR"))
-        if not any(s.text.strip() for s in ocr_sections):
-            raise Invalid("This PDF has no text layer and OCR found no text in it.", code="needs_ocr")
-        return ocr_sections
+        raise Invalid("This PDF has no text layer and OCR found no text in it.", code="needs_ocr")
     return sections
 
 

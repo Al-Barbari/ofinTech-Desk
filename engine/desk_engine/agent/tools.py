@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
 from ..errors import AppError, Invalid
-from ..llm.base import ToolSpec
+from ..llm.base import ImageInput, ToolSpec
 
 if TYPE_CHECKING:
     from ..app import Engine
@@ -64,6 +64,7 @@ class ToolOutput:
     text: str
     blocks: list[dict[str, Any]] = field(default_factory=list)
     data: Any = None  # structured value for workflows ({{steps.x.data}})
+    images: list[ImageInput] = field(default_factory=list)
 
     def for_model(self, limit: int = 12000) -> str:
         from ..egress import mask_bank_identifiers
