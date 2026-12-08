@@ -29,7 +29,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from ..errors import Invalid, UpstreamError
 from .base import ChatMessage, LLMResult, StreamEvent, ToolCall, ToolSpec, Usage
-from .openai_compat import incomplete_error, safe_tool_name, transport_error, upstream_error
+from .openai_compat import _is_vision_refusal, incomplete_error, safe_tool_name, transport_error, upstream_error
 
 API_VERSION = "20231130"
 DEFAULT_BASE_URL = "https://inference.generativeai.me-riyadh-1.oci.oraclecloud.com"
@@ -38,6 +38,7 @@ REASONING_EFFORTS = ("NONE", "MINIMAL", "LOW", "MEDIUM", "HIGH")
 # Endpoints that refused reasoningEffort with a 400 and then answered without it: not asked again while the
 # engine runs, so the refusal costs one request, once.
 _REFUSES_REASONING: set[str] = set()
+_REFUSES_VISION: set[tuple[str, str]] = set()
 
 
 def load_private_key(pem: str, passphrase: str | None = None) -> rsa.RSAPrivateKey:
@@ -90,6 +91,12 @@ def to_generic(messages: list[ChatMessage]) -> list[dict[str, Any]]:
                                        "arguments": json.dumps(t.arguments)} for t in m.tool_calls]})
         elif m.role == "tool":
             out.append({"role": "TOOL", "toolCallId": m.tool_call_id, "content": _text(m.content or " ")})
+        elif m.role == "user" and m.images:
+            parts: list[dict[str, Any]] = _text(m.content or " ")
+            for img in m.images:
+                parts.append({"type": "IMAGE", "source": {
+                    "type": "BASE64", "mediaType": img.mime_type, "data": img.data_b64}})
+            out.append({"role": "USER", "content": parts})
         else:
             out.append({"role": m.role.upper(), "content": _text(m.content or " ")})
     return out
@@ -165,6 +172,10 @@ class OCIModel:
         A tool call opens with its id and name; the pieces of its arguments that follow carry neither and belong to
         the call opened last. As every other provider here, an answer that ends without a finish reason, or with
         a piece that cannot be read, is not used."""
+        has_images = any(m.images for m in messages)
+        if has_images and (self.base_url, self.model) in _REFUSES_VISION:
+            raise UpstreamError(f"{self.label} ({self.model}) does not accept image input.",
+                                code="vision_unsupported")
         name_map = {safe_tool_name(t.name): t.name for t in tools}
         reasoning = self.model not in _REFUSES_REASONING and bool(self.reasoning_effort)
         text_parts: list[str] = []
@@ -189,9 +200,12 @@ class OCIModel:
                         self_refused = False
                     if not self_refused:
                         if resp.status_code >= 400:
-                            raise upstream_error(self.label, resp.status_code,
-                                                 (await resp.aread()).decode(errors="replace"),
-                                                 resp.headers.get("retry-after"))
+                            text = (await resp.aread()).decode(errors="replace")
+                            if resp.status_code in (400, 422) and has_images and _is_vision_refusal(resp.status_code, text):
+                                _REFUSES_VISION.add((self.base_url, self.model))
+                                raise UpstreamError(f"{self.label} ({self.model}) does not accept image input: {text[:240]}",
+                                                    code="vision_unsupported", details={"status": resp.status_code})
+                            raise upstream_error(self.label, resp.status_code, text, resp.headers.get("retry-after"))
                         async for ev in self._read(resp, text_parts, calls):
                             if ev[0] == "text":
                                 yield StreamEvent("text", delta=ev[1])

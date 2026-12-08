@@ -10,7 +10,9 @@ import httpx2 as httpx
 
 from ..errors import UpstreamError
 from .base import ChatMessage, LLMResult, StreamEvent, ToolCall, ToolSpec, Usage
-from .openai_compat import incomplete_error, safe_tool_name, transport_error, upstream_error
+from .openai_compat import _is_vision_refusal, incomplete_error, safe_tool_name, transport_error, upstream_error
+
+_REFUSES_VISION: set[tuple[str, str]] = set()
 
 API_VERSION = "2023-06-01"
 
@@ -32,7 +34,11 @@ def to_anthropic(messages: list[ChatMessage]) -> tuple[str, list[dict[str, Any]]
         if m.role == "system":
             system_parts.append(m.content)
         elif m.role == "user":
-            push("user", {"type": "text", "text": m.content or " "})
+            if m.content or not m.images:
+                push("user", {"type": "text", "text": m.content or " "})
+            for img in m.images:
+                push("user", {"type": "image", "source": {
+                    "type": "base64", "media_type": img.mime_type, "data": img.data_b64}})
         elif m.role == "assistant":
             if m.content:
                 push("assistant", {"type": "text", "text": m.content})
@@ -90,6 +96,10 @@ class AnthropicModel:
 
     async def stream(self, messages: list[ChatMessage], tools: list[ToolSpec], *,
                      temperature: float | None = None, max_tokens: int | None = None) -> AsyncIterator[StreamEvent]:
+        has_images = any(m.images for m in messages)
+        if has_images and (self.base_url, self.model) in _REFUSES_VISION:
+            raise UpstreamError(f"{self.label} ({self.model}) does not accept image input.",
+                                code="vision_unsupported")
         name_map = {safe_tool_name(t.name): t.name for t in tools}
         tool_defs = [{"name": safe_tool_name(t.name), "description": t.description[:1024], "input_schema": t.parameters}
                      for t in tools]
@@ -117,8 +127,12 @@ class AnthropicModel:
             async with self._client() as client:
                 async with client.stream("POST", f"{self.base_url}/messages", headers=self._headers(), json=body) as resp:
                     if resp.status_code >= 400:
-                        raise upstream_error(self.label, resp.status_code, (await resp.aread()).decode(errors="replace"),
-                                             resp.headers.get("retry-after"))
+                        text = (await resp.aread()).decode(errors="replace")
+                        if resp.status_code in (400, 422) and has_images and _is_vision_refusal(resp.status_code, text):
+                            _REFUSES_VISION.add((self.base_url, self.model))
+                            raise UpstreamError(f"{self.label} ({self.model}) does not accept image input: {text[:240]}",
+                                                code="vision_unsupported", details={"status": resp.status_code})
+                        raise upstream_error(self.label, resp.status_code, text, resp.headers.get("retry-after"))
                     async for line in resp.aiter_lines():
                         line = line.strip()
                         if not line.startswith("data:"):
