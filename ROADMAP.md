@@ -24,10 +24,12 @@ What the corpus holds today — `fixtures/statements/`:
 |---|---|
 | `example` | money-in / money-out columns under a letterhead |
 | `example` | one signed amount column, minus after the figure, negatives in brackets |
+| `example` | dates written month first, so every line follows the one order the file settles on |
+| `np` | four-row letterhead, `DD/MM/YYYY` dates, separate debit / credit columns |
 | `sa` | one joined column, Arabic-Indic digits |
 | `gb` | the statement on the second tab of a workbook, an account summary on the first |
 
-Four shapes. `gb` is the first one whose statement is not the whole file: the reader has to find the statement
+Six shapes. `gb` is the first one whose statement is not the whole file: the reader has to find the statement
 table among the sheets, which is how most banks ship a statement. `engine/tests/test_statement_corpus.py` reads
 every one on every build, so a shape that is read today keeps being read while the reader is changed for somebody
 else's bank. **Contributing one needs no code and no real statement** — [`fixtures/README.md`](fixtures/README.md),
