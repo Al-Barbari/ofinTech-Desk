@@ -22,6 +22,8 @@
 </p>
 
 <p align="center">
+  <a href="https://www.producthunt.com/products/ofintech-desk?embed=true&amp;utm_source=badge-top-post-badge&amp;utm_medium=badge&amp;utm_campaign=badge-ofintech-desk-2-0" target="_blank" rel="noopener noreferrer"><img alt="OfinTech Desk 2.0 - Accounting workspace for computing based on your books | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/top-post-badge.svg?post_id=1342458&amp;theme=light&amp;period=daily&amp;t=1796803440021"></a>
+  &nbsp;
   <a href="https://devhunt.org/tool/ofintech-desk" target="_blank" title="OfinTech Desk on DevHunt"><img src="https://devhunt.org/badge/ofintech-desk.svg" alt="OfinTech Desk - Featured on DevHunt" width="220" height="54" /></a>
 </p>
 
