@@ -222,6 +222,15 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Fixed
 
+- **A date that is no day of the calendar no longer decides how a statement is dated.** The order of a statement's
+  numeric dates was settled by counting dates with a number above 12 in them, on the two numbers alone. `31/04/2026`
+  has a 31 and a 4 and is a day in neither order, yet it counted for day first: one mistyped row under `04/07/2026`
+  and `04/19/2026` tied the count, and the first row went back to the 4th of July with the row under it still in
+  April. A date now counts only when it is a day of the calendar read one way and not the other (the 30th of
+  February and the 29th outside a leap year count for nothing), and the dataset import guesses its date order by
+  the same rule. The mistyped row itself is still left out without being counted, which stays open in #47, where
+  this was reported.
+
 - **The translation check runs on Windows and from a folder with a space in its name.** `ui/scripts/i18n.mjs`
   found its own folder with `new URL(import.meta.url).pathname`, which on Windows is `/C:/Users/…` and resolved
   to `C:\C:\Users\…`, and anywhere turned a space into `%20`: `npm run i18n:check` stopped with `ENOENT` before
