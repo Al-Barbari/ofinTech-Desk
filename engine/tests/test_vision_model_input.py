@@ -271,5 +271,54 @@ class VisionModelInput(unittest.TestCase):
             h.close()
 
 
+    def test_image_size_400_is_not_cached_as_vision_refusal(self) -> None:
+        router = Router()
+        img = synthetic_png()
+        mdl = OpenAICompatible(label="Stub", base_url="https://api.example.test/v1", api_key="k",
+                               model="vision-size-1", transport=router.transport())
+
+        for msg in ("Invalid image_url: the file is larger than 20 MB", "image input too large"):
+            router.add("POST", "https://api.example.test/v1/chat/completions",
+                       lambda req, m=msg: httpx.Response(400, json={"error": {"message": m}}))
+            before = len(router.requests)
+            with self.assertRaises(UpstreamError) as ctx:
+                run(complete(mdl, [ChatMessage("user", "Read figure", images=[img])]))
+            self.assertNotEqual(ctx.exception.code, "vision_unsupported")
+            self.assertEqual(len(router.requests), before + 1)
+
+        # Model must not be cached in _REFUSES_VISION; subsequent valid calls still reach the network.
+        router.add("POST", "https://api.example.test/v1/chat/completions",
+                   lambda req: sse_openai("Read ok after resize"))
+        before = len(router.requests)
+        res = run(complete(mdl, [ChatMessage("user", "Read smaller figure", images=[img])]))
+        self.assertEqual(res.text, "Read ok after resize")
+        self.assertEqual(len(router.requests), before + 1)
+
+
+    def test_explicit_image_refusal_400_is_cached_as_vision_unsupported(self) -> None:
+        router = Router()
+        img = synthetic_png()
+        cases = (
+            ("vision-refusal-openai", "Invalid content type. image_url is only supported by certain models."),
+            ("vision-refusal-llamacpp", "image input is not supported - hint: if this is unexpected, you may need to provide the mmproj"),
+        )
+        for model_name, msg in cases:
+            mdl = OpenAICompatible(label="Stub", base_url="https://api.example.test/v1", api_key="k",
+                                   model=model_name, transport=router.transport())
+            router.add("POST", "https://api.example.test/v1/chat/completions",
+                       lambda req, m=msg: httpx.Response(400, json={"error": {"message": m}}))
+            with self.assertRaises(UpstreamError) as ctx:
+                run(complete(mdl, [ChatMessage("user", "Read figure", images=[img])]))
+            self.assertEqual(ctx.exception.code, "vision_unsupported")
+            self.assertIn((mdl.base_url, mdl.model), openai_mod._REFUSES_VISION)
+
+            # Cached refusal must short-circuit subsequent image calls without hitting the network.
+            before = len(router.requests)
+            with self.assertRaises(UpstreamError) as cached_ctx:
+                run(complete(mdl, [ChatMessage("user", "Read figure again", images=[img])]))
+            self.assertEqual(cached_ctx.exception.code, "vision_unsupported")
+            self.assertEqual(len(router.requests), before)
+
+
 if __name__ == "__main__":
     unittest.main()
