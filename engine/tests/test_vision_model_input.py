@@ -271,5 +271,29 @@ class VisionModelInput(unittest.TestCase):
             h.close()
 
 
+    def test_image_size_400_is_not_cached_as_vision_refusal(self) -> None:
+        router = Router()
+        img = synthetic_png()
+        mdl = OpenAICompatible(label="Stub", base_url="https://api.example.test/v1", api_key="k",
+                               model="vision-size-1", transport=router.transport())
+
+        for msg in ("Invalid image_url: the file is larger than 20 MB", "image input too large"):
+            router.add("POST", "https://api.example.test/v1/chat/completions",
+                       lambda req, m=msg: httpx.Response(400, json={"error": {"message": m}}))
+            before = len(router.requests)
+            with self.assertRaises(UpstreamError) as ctx:
+                run(complete(mdl, [ChatMessage("user", "Read figure", images=[img])]))
+            self.assertNotEqual(ctx.exception.code, "vision_unsupported")
+            self.assertEqual(len(router.requests), before + 1)
+
+        # Model must not be cached in _REFUSES_VISION; subsequent valid calls still reach the network.
+        router.add("POST", "https://api.example.test/v1/chat/completions",
+                   lambda req: sse_openai("Read ok after resize"))
+        before = len(router.requests)
+        res = run(complete(mdl, [ChatMessage("user", "Read smaller figure", images=[img])]))
+        self.assertEqual(res.text, "Read ok after resize")
+        self.assertEqual(len(router.requests), before + 1)
+
+
 if __name__ == "__main__":
     unittest.main()

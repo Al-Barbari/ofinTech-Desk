@@ -105,7 +105,7 @@ _UNKNOWN_FIELD = ("stream_options", "include_usage", "extra inputs", "extra_forb
 
 # Models/endpoints that refused image blocks with 400/422: remembered so later calls fail immediately without a round-trip.
 _REFUSES_VISION: set[tuple[str, str]] = set()
-_VISION_UNSUPPORTED = ("image_url", "image input", "images are not supported", "image is not supported",
+_VISION_UNSUPPORTED = ("images are not supported", "image is not supported",
                        "does not support image", "does not support vision", "not a multimodal",
                        "vision is not enabled", "unsupported content type", "unknown variant `image",
                        "unrecognized content type")
