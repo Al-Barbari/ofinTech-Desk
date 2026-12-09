@@ -141,6 +141,24 @@ def _safe_date(y: int, m: int, d: int) -> date | None:
         return None
 
 
+_NUMERIC_DATE = re.compile(r"^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})$")
+
+
+def date_readings(value: Any) -> tuple[date | None, date | None] | None:
+    """A date written as three numbers (04/07/2026), read day first and read month first; None when the value is
+    not written that way.
+
+    A reading is None when it is no day of the calendar. That is what makes a date evidence of an order: 19/07/2026
+    is a day read day first and none read month first. Two numbers alone are not enough: 31/04/2026 has a 31 and a
+    4 in it, and is no day in either order (April has thirty), so it says nothing about the file it is in."""
+    m = _NUMERIC_DATE.match(value.strip()) if isinstance(value, str) else None
+    if not m:
+        return None
+    a, b, y = int(m[1]), int(m[2]), int(m[3])
+    y = y + 2000 if y < 100 else y
+    return _safe_date(y, b, a), _safe_date(y, a, b)
+
+
 @dataclass
 class Column:
     key: str
@@ -283,14 +301,12 @@ def guess_date_order(raw: list[list[Any]]) -> str:
     dmy = mdy = 0
     for row in raw[:500]:
         for v in row:
-            if isinstance(v, str):
-                m = re.match(r"^(\d{1,2})[/.\-](\d{1,2})[/.\-]\d{2,4}$", v.strip())
-                if m:
-                    a, b = int(m[1]), int(m[2])
-                    if a > 12 >= b:
-                        dmy += 1
-                    elif b > 12 >= a:
-                        mdy += 1
+            # Only a date that is a day of the calendar in one order and not in the other is counted.
+            day, month = date_readings(v) or (None, None)
+            if day and not month:
+                dmy += 1
+            elif month and not day:
+                mdy += 1
     return "MDY" if mdy > dmy else "DMY"
 
 

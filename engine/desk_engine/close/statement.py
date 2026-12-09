@@ -11,7 +11,6 @@ Whatever does not agree is shown as the unexplained difference.
 
 from __future__ import annotations
 
-import re
 from datetime import date
 from typing import Any
 
@@ -46,8 +45,6 @@ BANK_CHARGE_ACCOUNT = [norm(w) for w in ("bank charge", "bank charges", "bank fe
 INTEREST_INCOME_ACCOUNT = [norm(w) for w in ("interest income", "interest received", "ايرادات فوائد", "ايراد فوائد",
                                              "ingresos por intereses", "produits financiers", "interets recus")]
 MATCH_DAYS = 5
-# 04/07/2026 is the 4th of July or the 7th of April. Only a date with a number above 12 in it says which.
-_NUMERIC_DATE = re.compile(r"^(\d{1,2})[/.\-](\d{1,2})[/.\-]\d{2,4}$")
 #: Where a statement is written month first. Used only when no date in the file shows the order.
 MONTH_FIRST_COUNTRIES = {"US"}
 
@@ -60,18 +57,21 @@ def date_order(cells: list[Any], country: str | None = None) -> dict[str, Any] |
     as before. ``either`` counts the dates that read both ways: when ``by`` is not "file" those are the dates the
     reader could not tell, and the caller is told rather than left with one reading picked in silence. None when
     the file has no date of this kind (2026-07-04, 4 Jul 2026 and a spreadsheet's own dates need no order).
+
+    A date shows the order when it is a day of the calendar read one way and none read the other. 31/04/2026 is a
+    day in neither (April has thirty), so it shows nothing: counted on its two numbers it was a vote for day
+    first, and one mistyped row in a month-first statement undid the order the other rows had settled.
     """
+    from ..data.importer import date_readings
+
     day_first = month_first = either = 0
     for cell in cells:
-        m = _NUMERIC_DATE.match(cell.strip()) if isinstance(cell, str) else None
-        if not m:
-            continue
-        a, b = int(m[1]), int(m[2])
-        if a > 12 >= b:
+        day, month = date_readings(cell) or (None, None)
+        if day and not month:
             day_first += 1
-        elif b > 12 >= a:
+        elif month and not day:
             month_first += 1
-        elif a != b and a <= 12 and b <= 12:
+        elif day and month and day != month:
             either += 1
     if not (day_first or month_first or either):
         return None
