@@ -17,6 +17,7 @@ jobs:
     env:
       CHART: deploy/helm/ofintech-desk
       KUBECONFORM_VERSION: v0.8.0
+      KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
     steps:
       - uses: actions/checkout@v7
       - uses: azure/setup-helm@v5
@@ -24,9 +25,14 @@ jobs:
       - name: Install kubeconform (${{ env.KUBECONFORM_VERSION }})
         run: |
           set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
           curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
-            | tar -xz -C /usr/local/bin kubeconform
-          kubeconform -v
+            -o /tmp/kubeconform.tar.gz
+          echo "${KUBECONFORM_SHA256}  /tmp/kubeconform.tar.gz" | sha256sum -c -
+          tar -xz -C "$HOME/.local/bin" -f /tmp/kubeconform.tar.gz kubeconform
+          rm -f /tmp/kubeconform.tar.gz
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/kubeconform" -v
       - name: helm lint
         run: |
           helm lint --strict "$CHART" --set publicUrl=https://desk.example.com
