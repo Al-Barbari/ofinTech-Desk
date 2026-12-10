@@ -176,6 +176,37 @@ class Units(unittest.TestCase):
         md_sections = extract(b"# Close\n" + "\n\n".join(f"Paragraph {i} about accruals." for i in range(80)).encode(), "close.md")
         self.assertTrue(all(s.table_header is None for s in md_sections))
 
+    def test_table_chunking_edge_cases(self) -> None:
+        # 1. Multi-line wrapped header cells in XLSX stay on one line and are never duplicated in chunk 1
+        wrapped_rows = [["Customer", "1-30\ndays", "Total"]] + [
+            [f"Invented Co {i}", f"{i * 10}.00", f"{i * 10}.00"] for i in range(1, 120)
+        ]
+        wrapped_sections = extract(make_xlsx(wrapped_rows), "wrapped.xlsx")
+        self.assertEqual(wrapped_sections[0].table_header, "Customer | 1-30 days | Total")
+        wrapped_chunks = chunk_sections(wrapped_sections)
+        self.assertGreater(len(wrapped_chunks), 2)
+        for _, _, text in wrapped_chunks:
+            self.assertEqual(text.count("Customer | 1-30 days | Total"), 1)
+            self.assertTrue(text.startswith("Customer | 1-30 days | Total\n"))
+
+        # 2. A 2-column metadata banner above a 7-column table is treated as preamble, not the table header
+        rows = make_aged_receivables_rows(60)
+        expected_header = " | ".join(rows[0])
+        banner_xlsx = make_xlsx([["Company", "HarborLine Trading LLC"], ["As of", "2026-06-30"], *rows])
+        banner_sections = extract(banner_xlsx, "banner.xlsx")
+        self.assertEqual(len(banner_sections), 2)
+        self.assertIsNone(banner_sections[0].table_header)
+        self.assertEqual(banner_sections[1].table_header, expected_header)
+
+        # 3. A single oversized row is bounded near CHUNK_CHARS and still carries the header on every slice
+        long_note = " ".join(f"note{i}" for i in range(600))
+        big_sec = Section(f"Customer | Notes\nNorthgate | {long_note}", table_header="Customer | Notes")
+        big_chunks = chunk_sections([big_sec])
+        self.assertGreater(len(big_chunks), 1)
+        for _, _, text in big_chunks:
+            self.assertTrue(text.startswith("Customer | Notes\n"))
+            self.assertLessEqual(len(text), 1700)
+
 
 class KnowledgeApi(unittest.TestCase):
     def setUp(self) -> None:

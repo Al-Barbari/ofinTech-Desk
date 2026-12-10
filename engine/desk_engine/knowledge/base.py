@@ -59,7 +59,22 @@ def _chunk_table(sec: Section) -> list[tuple[int | None, str | None, str]]:
     out: list[tuple[int | None, str | None, str]] = []
     chunk_rows: list[str] = []
     cur_len = len(header)
+    max_row_len = max(CHUNK_CHARS - len(header) - 1, 200)
     for row in rows:
+        if len(row) > max_row_len:
+            if chunk_rows:
+                out.append((sec.page, sec.heading, "\n".join([header, *chunk_rows])))
+                chunk_rows = []
+                cur_len = len(header)
+            rem = row
+            while len(rem) > max_row_len:
+                cut = rem.rfind(" ", 0, max_row_len)
+                cut = cut + 1 if cut > max_row_len // 2 else max_row_len
+                piece, rem = rem[:cut].strip(), rem[cut:].strip()
+                out.append((sec.page, sec.heading, f"{header}\n{piece}"))
+            if rem:
+                out.append((sec.page, sec.heading, f"{header}\n{rem}"))
+            continue
         row_cost = 1 + len(row)  # "\n" + row
         if chunk_rows and cur_len + row_cost > CHUNK_CHARS:
             out.append((sec.page, sec.heading, "\n".join([header, *chunk_rows])))

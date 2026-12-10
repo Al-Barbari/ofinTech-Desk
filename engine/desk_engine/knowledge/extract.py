@@ -226,17 +226,35 @@ def _docx(data: bytes) -> list[Section]:
     return sections
 
 
+def _cell(value: object) -> str:
+    """Flatten a table cell to one line so embedded newlines never split a row or header."""
+    if value is None:
+        return ""
+    return re.sub(r"[\r\n]+", " ", str(value)).strip()
+
+
 def _table_sections(lines: list[str], heading: str | None = None) -> list[Section]:
-    """Split optional letterhead lines from a multi-column table and tag the table's header row."""
+    """Split optional letterhead/metadata lines from a multi-column table and tag the table's header row."""
     if not lines:
         return []
     if len(lines) < 2:
         return [Section("\n".join(lines), heading=heading)]
+    sample = lines[: min(50, len(lines))]
+    col_counts = [ln.count(" | ") for ln in sample if " | " in ln]
+    if not col_counts:
+        return [Section("\n".join(lines), heading=heading)]
+    # Dominant table width among multi-column rows (prefer wider on a tie so a 2-col banner does not beat the table).
+    target_cols = max(set(col_counts), key=lambda c: (col_counts.count(c), c))
     header_idx: int | None = None
     for i in range(min(10, len(lines) - 1)):
-        if " | " in lines[i]:
+        if lines[i].count(" | ") == target_cols:
             header_idx = i
             break
+    if header_idx is None:
+        for i in range(min(10, len(lines) - 1)):
+            if " | " in lines[i]:
+                header_idx = i
+                break
     if header_idx is None:
         return [Section("\n".join(lines), heading=heading)]
     out: list[Section] = []
@@ -261,7 +279,7 @@ def _xlsx(data: bytes) -> list[Section]:
         for i, row in enumerate(ws.iter_rows(values_only=True)):
             if i >= 20000:
                 break
-            cells = ["" if v is None else str(v) for v in row]
+            cells = [_cell(v) for v in row]
             while cells and cells[-1] == "":
                 cells.pop()
             if any(cells):
@@ -278,7 +296,11 @@ def _csv(data: bytes) -> list[Section]:
         dialect = csv.Sniffer().sniff(text[:20000], delimiters=",;\t|")
     except csv.Error:
         dialect = csv.excel
-    lines = [" | ".join(r) for i, r in enumerate(csv.reader(io.StringIO(text), dialect)) if i < 50000 and any(r)]
+    lines = [
+        " | ".join(_cell(c) for c in r)
+        for i, r in enumerate(csv.reader(io.StringIO(text), dialect))
+        if i < 50000 and any(r)
+    ]
     return _table_sections(lines)
 
 
