@@ -5,7 +5,7 @@ Two desktop editions are built from the same code:
 | Edition | What it contains | Where data lives | Build |
 |---|---|---|---|
 | **Cloud client** (`electron-builder.cloud.yml`) | The app window only. It opens `https://desk.ofintech.ai` (or another Team Server chosen at build time). | On the Team Server | `.github/workflows/desktop-cloud.yml`, about 5 minutes |
-| Standalone (`electron-builder.yml`) | The app and the Python engine (PyInstaller) | On the computer | `.github/workflows/build.yml` |
+| Standalone (`electron-builder.yml`) | The app and the Python engine (PyInstaller). On first launch, asks whether to work on this computer or sign in to a Team Server, then remembers the choice. | On the computer (or on the chosen Team Server) | `.github/workflows/build.yml` |
 
 This page covers the cloud client.
 

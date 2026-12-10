@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'" />
+  <title>OfinTech Desk</title>
+  <link rel="stylesheet" href="connect.css" />
+</head>
+<body class="welcome">
+  <main>
+    <h1 id="heading"></h1>
+    <p id="lead"></p>
+
+    <div class="choices">
+      <section class="choice" aria-labelledby="local-title">
+        <h2 id="local-title"></h2>
+        <p id="local-desc"></p>
+        <div class="actions">
+          <button type="button" id="local" class="primary"></button>
+        </div>
+      </section>
+
+      <section class="choice" aria-labelledby="remote-title">
+        <h2 id="remote-title"></h2>
+        <p id="remote-desc"></p>
+        <form id="form">
+          <label for="url" id="url-label"></label>
+          <input id="url" type="url" required autocomplete="url" />
+          <p id="error" role="alert" aria-live="polite"></p>
+          <div class="actions">
+            <button type="submit" id="connect"></button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <p class="hint" id="hint"></p>
+  </main>
+  <script src="welcome.js"></script>
+</body>
+</html>

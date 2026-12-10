@@ -7,6 +7,12 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Added
 
+- **Desktop first-launch chooser between local mode and a Team Server.** On a fresh standalone profile, the
+  desktop app now shows a keyboard-accessible chooser (`desktop/static/welcome.html`) asking whether to work on
+  this computer or sign in to an `https://` Team Server, saves the choice in `config.json`, and skips the screen
+  on subsequent launches. The server-only / `defaultServer` cloud client editions continue skipping the chooser,
+  and *File → Connect to a Team Server…* remains available to switch later (#46).
+
 - **Invoice images and scanned PDFs can be read visually, with cloud vision off by default.** Images (PNG, JPEG,
   TIFF) and scanned PDFs without an embedded text layer index cleanly without Tesseract, attach normalized page
   images (up to 2048 px and four pages) in `read_document`, and fall back to text when a model refuses image

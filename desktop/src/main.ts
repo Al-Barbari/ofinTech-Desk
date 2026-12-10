@@ -14,13 +14,11 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, createWriteStream } from "node:fs";
 import { join } from "node:path";
 import { PROTOCOL, handoffCode, isAcceptableServerUrl, isAppUrl as appUrlOf, isOpenableExternally, isSetupPage, routeFromDeepLink, trustedSender as senderOk } from "./guards";
-
-type Config = { mode: "local" | "remote"; serverUrl?: string; serverOnly?: boolean };
+import { parseSavedConfig, resolveStartup, type Config, type Edition } from "./startup";
 
 /** Build edition, set by electron-builder (extraMetadata.deskEdition) for branded builds:
  *  defaultServer — the Team Server the app opens on first start (e.g. https://desk.ofintech.ai);
  *  serverOnly    — no local engine in this build: the app is a client of the Team Server. */
-type Edition = { defaultServer?: string; serverOnly?: boolean };
 function edition(): Edition {
   try {
     const pkg = JSON.parse(readFileSync(join(app.getAppPath(), "package.json"), "utf8"));
@@ -97,15 +95,17 @@ function configPath(): string {
   return join(app.getPath("userData"), "config.json");
 }
 
-function readConfig(): Config {
+function readSavedConfig(): Config | null {
   try {
-    const c = JSON.parse(readFileSync(configPath(), "utf8"));
-    if (c.mode === "remote" && typeof c.serverUrl === "string" && /^https:\/\//.test(c.serverUrl)) {
-      return { ...c, serverOnly: !!EDITION.serverOnly };
-    }
-  } catch { /* first start */ }
-  if (EDITION.defaultServer) return { mode: "remote", serverUrl: EDITION.defaultServer, serverOnly: !!EDITION.serverOnly };
-  return { mode: "local" };
+    return parseSavedConfig(readFileSync(configPath(), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function readConfig(): Config {
+  const decision = resolveStartup(readSavedConfig(), EDITION, { skipWelcome: true });
+  return decision.action === "choose" ? { mode: "local" } : decision.config;
 }
 
 function writeConfig(c: Config): void {
@@ -266,6 +266,28 @@ function connectWindow(): void {
   void win.loadFile(join(__dirname, "..", "static", "connect.html"));
 }
 
+function welcomeWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: 640, height: 540, resizable: false, show: false, title: "OfinTech Desk", backgroundColor: "#f6f7f5",
+    webPreferences: {
+      preload: join(__dirname, "preload.js"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webviewTag: false,
+    },
+  });
+  win.setMenu(null);
+  win.once("ready-to-show", () => win.show());
+  win.webContents.setWindowOpenHandler(({ url: target }) => { openSafe(target); return { action: "deny" }; });
+  win.webContents.on("will-navigate", (event, target) => {
+    if (!isSetupPage(target)) { event.preventDefault(); openSafe(target); }
+  });
+  win.webContents.session.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  void win.loadFile(join(__dirname, "..", "static", "welcome.html"));
+  return win;
+}
+
 // ---- IPC (the page can only ask for these few things) ------------------------------------------------
 // Every channel checks which frame is asking: the app's own origin, or the two bundled local pages. A frame
 // from anywhere else (a navigation that slipped through, an iframe) gets nothing.
@@ -373,9 +395,14 @@ app.whenReady().then(async () => {
   powerMonitor.on("shutdown", () => lockAll("shutdown"));
   powerMonitor.on("resume", () => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send("desk:resume"); });
   buildMenu();
-  const config = readConfig();
+  const decision = resolveStartup(readSavedConfig(), EDITION, { skipWelcome: !!process.env.DESK_SMOKE_OUT });
+  if (decision.action === "choose") {
+    mainWindow = welcomeWindow();
+    return;
+  }
+  const config = decision.config;
   try {
-    if (config.mode === "remote" && config.serverUrl) {
+    if (decision.action === "remote" && config.serverUrl) {
       appOrigin = new URL(config.serverUrl).origin;
       mainWindow = createWindow(config.serverUrl);
       const win = mainWindow;

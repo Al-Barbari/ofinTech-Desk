@@ -12,11 +12,11 @@ export function isAppUrl(url: string, appOrigin: string): boolean {
   }
 }
 
-/** The two bundled pages that may use the setup bridge (connect / offline), loaded from the app's own files. */
+/** The bundled pages that may use the setup bridge (connect / offline / welcome), loaded from the app's own files. */
 export function isSetupPage(url: string): boolean {
   try {
     const u = new URL(url);
-    return u.protocol === "file:" && /\/static\/(connect|offline)\.html$/.test(u.pathname);
+    return u.protocol === "file:" && /\/static\/(connect|offline|welcome)\.html$/.test(u.pathname);
   } catch {
     return false;
   }

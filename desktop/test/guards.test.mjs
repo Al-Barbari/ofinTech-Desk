@@ -23,6 +23,7 @@ test("the engine token goes only to the app's own origin", () => {
 test("only the bundled setup pages may use the setup bridge", () => {
   assert.equal(g.isSetupPage("file:///Applications/OfinTech%20Desk.app/Contents/Resources/app.asar/static/connect.html"), true);
   assert.equal(g.isSetupPage("file:///C:/Users/x/AppData/Local/Programs/desk/resources/app.asar/static/offline.html?server=https%3A%2F%2Fdesk"), true);
+  assert.equal(g.isSetupPage("file:///Applications/OfinTech%20Desk.app/Contents/Resources/app.asar/static/welcome.html"), true);
   for (const bad of ["file:///tmp/static/connect.html.attacker", "file:///tmp/evil/connect.html", "https://desk.example.com/static/connect.html",
                      "file:///static/connect.htm", "file:///static/other.html", ""]) {
     assert.equal(g.isSetupPage(bad), false, bad);
