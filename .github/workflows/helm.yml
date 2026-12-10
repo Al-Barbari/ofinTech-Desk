@@ -16,21 +16,55 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       CHART: deploy/helm/ofintech-desk
+      KUBECONFORM_VERSION: v0.8.0
     steps:
       - uses: actions/checkout@v7
       - uses: azure/setup-helm@v5
         with: { version: v3.19.0 }
-      - name: helm lint
-        run: helm lint --strict "$CHART" --set publicUrl=https://desk.example.com
-      - name: Render
+      - name: Install kubeconform (${{ env.KUBECONFORM_VERSION }})
         run: |
-          helm template desk "$CHART" --set publicUrl=https://desk.example.com > /dev/null
+          set -euo pipefail
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin kubeconform
+          kubeconform -v
+      - name: helm lint
+        run: |
+          helm lint --strict "$CHART" --set publicUrl=https://desk.example.com
+          helm lint --strict "$CHART" -f "$CHART/ci/all-options-values.yaml"
+      - name: Render and validate against Kubernetes schemas
+        run: |
+          set -euo pipefail
+          check_manifests() {
+            local file="$1"
+            kubeconform -strict -summary "$file"
+            # kubeconform treats Service.spec.selector as optional (headless/ExternalName services omit it),
+            # so assert explicitly that our ClusterIP Service routes to a pod selector.
+            python3 - "$file" <<'PY'
+          import sys, yaml
+          docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
+          services = [d for d in docs if d.get("kind") == "Service"]
+          assert services, "expected at least one Service manifest"
+          for svc in services:
+              sel = (svc.get("spec") or {}).get("selector")
+              assert isinstance(sel, dict) and sel, f"Service {svc.get('metadata', {}).get('name')} is missing spec.selector"
+          PY
+          }
+
+          helm template desk "$CHART" --set publicUrl=https://desk.example.com > /tmp/default.yaml
+          check_manifests /tmp/default.yaml
+
+          helm template desk "$CHART" -f "$CHART/ci/all-options-values.yaml" > /tmp/all-options.yaml
+          check_manifests /tmp/all-options.yaml
+
           helm template desk "$CHART" --set publicUrl=https://desk.example.com \
             --set masterKey.existingSecret=desk-key --set persistence.existingClaim=desk-data \
-            --set ingress.enabled=true --set ingress.className=nginx --set ingress.tlsSecretName=desk-tls > /dev/null
+            --set ingress.enabled=true --set ingress.className=nginx --set ingress.tlsSecretName=desk-tls > /tmp/existing.yaml
+          check_manifests /tmp/existing.yaml
       - name: The Ingress example in the README renders with what the proxy must allow
         run: |
+          set -euo pipefail
           helm template desk "$CHART" -f "$CHART/ci/ingress-values.yaml" > /tmp/ingress.yaml
+          kubeconform -strict -summary /tmp/ingress.yaml
           grep -q 'nginx.ingress.kubernetes.io/proxy-body-size: 260m' /tmp/ingress.yaml
           grep -Eq "nginx.ingress.kubernetes.io/proxy-buffering: [\"']?off[\"']?$" /tmp/ingress.yaml
           grep -q 'secretName: desk-tls' /tmp/ingress.yaml

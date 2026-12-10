@@ -1,0 +1,70 @@
+# Sets every option in values.yaml so CI renders and schema-validates every template branch.
+# All values here are invented; never put real hosts, secrets or credentials in this file.
+image:
+  repository: ofintech0/ofintech-desk
+  tag: "1.0.0"
+  pullPolicy: Always
+
+publicUrl: https://desk.example.com
+allowHttp: false
+
+masterKey:
+  existingSecret: desk-master-key
+  existingSecretKey: master-key
+
+extraEnv:
+  - name: DESK_SMTP_HOST
+    value: smtp.example.com
+  - name: DESK_SMTP_PORT
+    value: "587"
+
+extraEnvFrom:
+  - secretRef:
+      name: desk-extra-secrets
+
+persistence:
+  size: 20Gi
+  storageClassName: standard
+  existingClaim: ""
+
+service:
+  port: 8080
+
+ingress:
+  enabled: true
+  className: nginx
+  host: finance.example.com
+  tlsSecretName: desk-tls
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 260m
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 1Gi
+  limits:
+    cpu: "4"
+    memory: 4Gi
+
+tmpSizeLimit: 2Gi
+
+nodeSelector:
+  kubernetes.io/os: linux
+
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: finance
+    effect: NoSchedule
+
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/arch
+              operator: In
+              values:
+                - amd64
+                - arm64

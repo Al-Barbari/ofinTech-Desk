@@ -7,6 +7,12 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Added
 
+- **Helm CI validates rendered manifests against Kubernetes schemas.** `.github/workflows/helm.yml` now installs
+  a pinned `kubeconform` (`v0.8.0`), renders the chart against both default values and a new
+  `deploy/helm/ofintech-desk/ci/all-options-values.yaml` that exercises every option in `values.yaml`, validates
+  all rendered manifests with `kubeconform -strict -summary`, and asserts every `Service` carries a non-empty
+  `spec.selector` (#55).
+
 - **Invoice images and scanned PDFs can be read visually, with cloud vision off by default.** Images (PNG, JPEG,
   TIFF) and scanned PDFs without an embedded text layer index cleanly without Tesseract, attach normalized page
   images (up to 2048 px and four pages) in `read_document`, and fall back to text when a model refuses image
