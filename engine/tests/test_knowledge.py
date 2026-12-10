@@ -82,6 +82,29 @@ CONTRACT = make_pdf([
 ])
 
 
+def make_aged_receivables_rows(n: int = 200) -> list[list[str]]:
+    """Invented aged-receivables table for testing table-aware chunking."""
+    header = ["Customer", "Current", "1-30 days", "31-60 days", "61-90 days", "90+ days", "Total"]
+    rows = [header]
+    for i in range(1, n + 1):
+        name = "Northgate Electronics" if i == 105 else f"Invented Customer {i:03d} Ltd"
+        rows.append([name, f"{i * 100:.2f}", f"{i * 25:.2f}", f"{i * 10:.2f}", "0.00", "0.00", f"{i * 135:.2f}"])
+    return rows
+
+
+def make_xlsx(rows: list[list[str]], title: str = "Aged Receivables") -> bytes:
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = title
+    for row in rows:
+        ws.append(row)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 class Units(unittest.TestCase):
     def test_extract_pdf_docx_and_more(self) -> None:
         pdf = extract(CONTRACT, "msa.pdf")
@@ -109,6 +132,49 @@ class Units(unittest.TestCase):
         self.assertEqual(fts_query("What are the payment terms?"), '"payment" OR "terms"')
         self.assertIsNone(fts_query("the of and"))
         self.assertEqual(fts_query('x" OR 1=1; DROP'), '"1" OR "drop"')
+
+    def test_table_aware_chunking_keeps_header_on_every_chunk(self) -> None:
+        rows = make_aged_receivables_rows(200)
+        expected_header = " | ".join(rows[0])
+
+        # CSV: 200 rows split across multiple chunks, each starting with the column header
+        csv_bytes = "\n".join(",".join(r) for r in rows).encode("utf-8")
+        csv_sections = extract(csv_bytes, "aged-receivables.csv")
+        self.assertEqual(len(csv_sections), 1)
+        self.assertEqual(csv_sections[0].table_header, expected_header)
+        csv_chunks = chunk_sections(csv_sections)
+        self.assertGreater(len(csv_chunks), 5)
+        for _, _, text in csv_chunks:
+            self.assertTrue(text.startswith(expected_header + "\n"), text[:120])
+        joined = "\n".join(t for _, _, t in csv_chunks)
+        self.assertIn("Northgate Electronics", joined)
+        self.assertIn("Invented Customer 200 Ltd", joined)
+
+        # XLSX with a 2-row letterhead above the table
+        xlsx_bytes = make_xlsx([["HarborLine Trading LLC"], ["Aged Receivables as of 2026-06-30"], *rows])
+        xlsx_sections = extract(xlsx_bytes, "aged-receivables.xlsx")
+        self.assertEqual(len(xlsx_sections), 2)
+        self.assertIsNone(xlsx_sections[0].table_header)
+        self.assertEqual(xlsx_sections[1].table_header, expected_header)
+        xlsx_chunks = chunk_sections(xlsx_sections)
+        table_chunks = [t for _, _, t in xlsx_chunks if " | " in t]
+        self.assertGreater(len(table_chunks), 5)
+        for text in table_chunks:
+            self.assertTrue(text.startswith(expected_header + "\n"), text[:120])
+
+        # DOCX with a 200-row table
+        docx_bytes = make_docx([("h", "Receivables"), ("p", "Invented aging summary.")], table=rows)
+        docx_sections = extract(docx_bytes, "aged-receivables.docx")
+        self.assertEqual(docx_sections[-1].table_header, expected_header)
+        docx_table_chunks = chunk_sections([docx_sections[-1]])
+        self.assertGreater(len(docx_table_chunks), 5)
+        for _, h, text in docx_table_chunks:
+            self.assertEqual(h, "Receivables")
+            self.assertTrue(text.startswith(expected_header + "\n"), text[:120])
+
+        # Non-table document chunks identically (no table_header set)
+        md_sections = extract(b"# Close\n" + "\n\n".join(f"Paragraph {i} about accruals." for i in range(80)).encode(), "close.md")
+        self.assertTrue(all(s.table_header is None for s in md_sections))
 
 
 class KnowledgeApi(unittest.TestCase):
@@ -269,3 +335,15 @@ class KnowledgeApi(unittest.TestCase):
         h.api("POST", f"/api/w/{other}/threads/{t2['id']}/messages", json={"text": "x", "attachments": [ids[0]]},
               expect=404)
         h.api("POST", f"/api/w/{ws}/threads/{t['id']}/messages", json={"text": " "}, expect=422)
+
+    def test_search_middle_of_table_returns_column_header(self) -> None:
+        rows = make_aged_receivables_rows(200)
+        expected_header = " | ".join(rows[0])
+        csv_bytes = "\n".join(",".join(r) for r in rows).encode("utf-8")
+        r = self.upload({"aged-receivables.csv": csv_bytes})
+        self.assertEqual(r["failed"], [])
+        hits = self.h.api("POST", f"/api/w/{self.ws}/documents/search", json={"query": "Northgate Electronics"})
+        self.assertTrue(hits, "expected a search hit for customer in middle of table")
+        self.assertEqual(hits[0]["name"], "aged-receivables.csv")
+        self.assertIn("Northgate Electronics", hits[0]["text"])
+        self.assertTrue(hits[0]["text"].startswith(expected_header + "\n"), hits[0]["text"][:160])

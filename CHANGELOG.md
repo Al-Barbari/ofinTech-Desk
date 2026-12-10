@@ -7,6 +7,12 @@ migrations are applied automatically on start-up and are never rewritten once re
 
 ### Added
 
+- **Table-aware chunking keeps column headers on every chunk.** `Section` in `engine/desk_engine/knowledge/extract.py`
+  now records `table_header` for tables extracted from `.csv`, `.xlsx`/`.xlsm`, and `.docx` files (separating
+  leading letterhead rows when present), and `chunk_sections` in `engine/desk_engine/knowledge/base.py` packs
+  complete rows with the header repeated at the top of each chunk. Non-table documents chunk identically to before
+  (#106).
+
 - **Invoice images and scanned PDFs can be read visually, with cloud vision off by default.** Images (PNG, JPEG,
   TIFF) and scanned PDFs without an embedded text layer index cleanly without Tesseract, attach normalized page
   images (up to 2048 px and four pages) in `read_document`, and fall back to text when a model refuses image

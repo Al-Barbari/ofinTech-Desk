@@ -44,6 +44,7 @@ class Section:
     text: str
     page: int | None = None
     heading: str | None = None
+    table_header: str | None = None
 
 
 def extension(filename: str) -> str:
@@ -112,7 +113,10 @@ def extract(data: bytes, filename: str) -> list[Section]:
             raise Invalid("The JSON file is not valid.", code="unreadable_document") from exc
     else:
         sections = _markdown(_decode(data))
-    out = [Section(_clean(s.text), s.page, s.heading) for s in sections]
+    out = [
+        Section(_clean(s.text), s.page, s.heading, _clean(s.table_header) or None if s.table_header else None)
+        for s in sections
+    ]
     out = [s for s in out if s.text or s.heading == "Image"]
     total = sum(len(s.text) for s in out)
     if total > MAX_CHARS:
@@ -204,16 +208,43 @@ def _docx(data: bytes) -> list[Section]:
             else:
                 buf.append(text)
         elif tag == "tbl":
+            flush()
             table = Table(child, doc)
+            table_lines: list[str] = []
             for row in table.rows:
                 cells = []
                 for cell in row.cells:
                     t = cell.text.strip().replace("\n", " ")
                     if not cells or cells[-1] != t:  # merged cells repeat their text
                         cells.append(t)
-                buf.append(" | ".join(cells))
+                if any(cells):
+                    table_lines.append(" | ".join(cells))
+            if table_lines:
+                hdr = table_lines[0] if len(table_lines) >= 2 and " | " in table_lines[0] else None
+                sections.append(Section("\n".join(table_lines), heading=heading, table_header=hdr))
     flush()
     return sections
+
+
+def _table_sections(lines: list[str], heading: str | None = None) -> list[Section]:
+    """Split optional letterhead lines from a multi-column table and tag the table's header row."""
+    if not lines:
+        return []
+    if len(lines) < 2:
+        return [Section("\n".join(lines), heading=heading)]
+    header_idx: int | None = None
+    for i in range(min(10, len(lines) - 1)):
+        if " | " in lines[i]:
+            header_idx = i
+            break
+    if header_idx is None:
+        return [Section("\n".join(lines), heading=heading)]
+    out: list[Section] = []
+    if header_idx > 0:
+        out.append(Section("\n".join(lines[:header_idx]), heading=heading))
+    table_lines = lines[header_idx:]
+    out.append(Section("\n".join(table_lines), heading=heading, table_header=table_lines[0]))
+    return out
 
 
 def _xlsx(data: bytes) -> list[Section]:
@@ -236,7 +267,7 @@ def _xlsx(data: bytes) -> list[Section]:
             if any(cells):
                 lines.append(" | ".join(cells))
         if lines:
-            sections.append(Section("\n".join(lines), heading=f"Sheet: {ws.title}"))
+            sections.extend(_table_sections(lines, heading=f"Sheet: {ws.title}"))
     wb.close()
     return sections
 
@@ -248,7 +279,7 @@ def _csv(data: bytes) -> list[Section]:
     except csv.Error:
         dialect = csv.excel
     lines = [" | ".join(r) for i, r in enumerate(csv.reader(io.StringIO(text), dialect)) if i < 50000 and any(r)]
-    return [Section("\n".join(lines))]
+    return _table_sections(lines)
 
 
 def _eml(data: bytes) -> list[Section]:

@@ -46,10 +46,40 @@ def rss_mb() -> float | None:
     return round(pages * 4096 / 1048576, 1)
 
 
+def _chunk_table(sec: Section) -> list[tuple[int | None, str | None, str]]:
+    """Row-aware chunks for a table section: every emitted chunk starts with the header row."""
+    header = (sec.table_header or "").strip()
+    lines = [ln.strip() for ln in sec.text.splitlines() if ln.strip()]
+    if not lines:
+        return []
+    rows = lines[1:] if header and lines[0] == header else lines
+    if not rows:
+        return [(sec.page, sec.heading, header or lines[0])]
+
+    out: list[tuple[int | None, str | None, str]] = []
+    chunk_rows: list[str] = []
+    cur_len = len(header)
+    for row in rows:
+        row_cost = 1 + len(row)  # "\n" + row
+        if chunk_rows and cur_len + row_cost > CHUNK_CHARS:
+            out.append((sec.page, sec.heading, "\n".join([header, *chunk_rows])))
+            chunk_rows = []
+            cur_len = len(header)
+        chunk_rows.append(row)
+        cur_len += row_cost
+    if chunk_rows:
+        out.append((sec.page, sec.heading, "\n".join([header, *chunk_rows])))
+    return out
+
+
 def chunk_sections(sections: list[Section]) -> list[tuple[int | None, str | None, str]]:
-    """Paragraph-aware chunks of about CHUNK_CHARS with a small overlap; pages and headings kept."""
+    """Paragraph-aware chunks of about CHUNK_CHARS with a small overlap; table sections repeat their header
+    on every chunk. Pages and headings are kept."""
     out: list[tuple[int | None, str | None, str]] = []
     for sec in sections:
+        if sec.table_header:
+            out.extend(_chunk_table(sec))
+            continue
         paras = [p.strip() for p in re.split(r"\n\s*\n|\n(?=[-•*]\s)", sec.text) if p.strip()]
         buf = ""
         for p in paras:
