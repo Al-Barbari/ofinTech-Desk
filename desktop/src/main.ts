@@ -394,12 +394,15 @@ app.whenReady().then(async () => {
   powerMonitor.on("suspend", () => lockAll("suspend"));
   powerMonitor.on("shutdown", () => lockAll("shutdown"));
   powerMonitor.on("resume", () => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send("desk:resume"); });
-  buildMenu();
-  const decision = resolveStartup(readSavedConfig(), EDITION, { skipWelcome: !!process.env.DESK_SMOKE_OUT });
+  const decision = resolveStartup(readSavedConfig(), EDITION, {
+    skipWelcome: !!process.env.DESK_SMOKE_OUT,
+    hasExistingLocalData: existsSync(join(app.getPath("userData"), "data")),
+  });
   if (decision.action === "choose") {
     mainWindow = welcomeWindow();
     return;
   }
+  buildMenu();
   const config = decision.config;
   try {
     if (decision.action === "remote" && config.serverUrl) {

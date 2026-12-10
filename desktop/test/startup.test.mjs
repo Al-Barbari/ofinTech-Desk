@@ -67,3 +67,15 @@ test("skipWelcome (CI smoke mode) starts local mode on a fresh standalone profil
     config: { mode: "local", serverOnly: false },
   });
 });
+
+test("upgrading local profile with existing data directory skips the chooser", () => {
+  assert.deepEqual(resolveStartup(null, {}, { hasExistingLocalData: true }), {
+    action: "local",
+    config: { mode: "local", serverOnly: false },
+  });
+  // Server-only edition still ignores local data.
+  assert.deepEqual(
+    resolveStartup(null, { defaultServer: "https://desk.ofintech.ai", serverOnly: true }, { hasExistingLocalData: true }),
+    { action: "remote", config: { mode: "remote", serverUrl: "https://desk.ofintech.ai", serverOnly: true } },
+  );
+});

@@ -38,7 +38,7 @@ export function parseSavedConfig(raw: string | null): Config | null {
 export function resolveStartup(
   saved: Config | null,
   edition: Edition,
-  options?: { skipWelcome?: boolean },
+  options?: { skipWelcome?: boolean; hasExistingLocalData?: boolean },
 ): StartupDecision {
   const serverOnly = !!edition.serverOnly;
 
@@ -63,7 +63,7 @@ export function resolveStartup(
     return { action: "remote", config: { mode: "remote", serverUrl: edition.defaultServer, serverOnly: false } };
   }
 
-  if (options?.skipWelcome) {
+  if (options?.skipWelcome || options?.hasExistingLocalData) {
     return { action: "local", config: { mode: "local", serverOnly: false } };
   }
 
