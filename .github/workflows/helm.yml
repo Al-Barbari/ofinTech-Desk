@@ -80,4 +80,5 @@ jobs:
           if helm template desk "$CHART" --set publicUrl=http://desk.example.com > /dev/null 2>&1; then
             echo "rendered a plain-http publicUrl without allowHttp"; exit 1
           fi
-          helm template desk "$CHART" --set publicUrl=http://localhost:8700 --set allowHttp=true > /dev/null
+          helm template desk "$CHART" --set publicUrl=http://localhost:8700 --set allowHttp=true \
+            | kubeconform -strict -summary
